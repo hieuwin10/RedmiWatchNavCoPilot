@@ -1,0 +1,25 @@
+# Gradle & Android
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.keystore
+*.jks
+
+# Portable CLI Toolchain (Windows)
+.portable-toolchain/
+
+# Logs & temp
+*.log
+tmp/
