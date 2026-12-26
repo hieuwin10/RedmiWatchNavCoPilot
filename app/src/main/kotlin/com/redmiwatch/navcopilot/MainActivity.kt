@@ -19,6 +19,7 @@ import android.os.PowerManager
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -49,12 +50,15 @@ import com.redmiwatch.navcopilot.core.model.WatchMapColorMode
 import com.redmiwatch.navcopilot.core.model.WazeDataApiStatus
 import com.redmiwatch.navcopilot.data.db.SavedPlaceEntity
 import com.redmiwatch.navcopilot.hud.cockpit.CoolwalkCockpitScreen
+import com.redmiwatch.navcopilot.hud.doctor.CheckStatus
 import com.redmiwatch.navcopilot.hud.doctor.DoctorEnvironmentSnapshot
 import com.redmiwatch.navcopilot.hud.doctor.OemSettingsNavigator
 import com.redmiwatch.navcopilot.hud.doctor.PermissionDoctorEngine
 import com.redmiwatch.navcopilot.hud.doctor.PermissionDoctorScreen
 import com.redmiwatch.navcopilot.hud.model.ActiveManeuverUiModel
 import com.redmiwatch.navcopilot.hud.model.HudThemeMode
+import com.redmiwatch.navcopilot.hud.model.LaneUiItem
+import com.redmiwatch.navcopilot.hud.model.RideTrackUiItem
 import com.redmiwatch.navcopilot.hud.model.SavedPlaceUiItem
 import com.redmiwatch.navcopilot.hud.model.toGlyphAndViLabel
 import com.redmiwatch.navcopilot.hud.orientation.ActivityOrientationApplier
@@ -76,7 +80,9 @@ import com.redmiwatch.navcopilot.watchrender.layer2.Gen2WatchfaceBinPackager
 import com.redmiwatch.navcopilot.watchrender.transport.TransportKind
 import com.redmiwatch.navcopilot.watchrender.transport.WatchfacePhotoSyncAdapter
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private enum class ActiveScreen { HUD, DOCTOR, LAB }
 
@@ -120,7 +126,10 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
 
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
@@ -191,6 +200,7 @@ class MainActivity : ComponentActivity() {
             val rideTracks by app.database.rideTrackDao().observeRecent().collectAsState(initial = emptyList())
             var hasHealthConnectPerms by remember { mutableStateOf(false) }
             var lastLayer2Summary by remember { mutableStateOf<String?>(null) }
+            var latestLayer2PngBytes by remember { mutableStateOf<ByteArray?>(null) }
             var gnssStatusMessage by remember { mutableStateOf<String?>(null) }
 
             val persistTrack: suspend (ImportedWatchWorkoutTrack) -> Unit = { track ->
@@ -343,16 +353,93 @@ class MainActivity : ComponentActivity() {
                 val distText = nav.distanceDisplay?.takeIf { it.isNotBlank() }
                     ?: nav.distanceMeters?.let { m -> if (m >= 1000) "%.1f km".format(m / 1000f) else "$m m" }
                     ?: "--"
-                val lanes = nav.laneGuidance.map { hint ->
-                    hint.allowedDirections.firstOrNull()?.toGlyphAndViLabel()?.first ?: "⬆️"
-                }.ifEmpty { listOf("↖", "⬆️", "↗") }
+                val laneItems = nav.laneGuidance.map { hint ->
+                    LaneUiItem(
+                        glyph = hint.allowedDirections.firstOrNull()?.toGlyphAndViLabel()?.first ?: "⬆️",
+                        isRecommended = hint.isRecommended
+                    )
+                }.ifEmpty {
+                    listOf(
+                        LaneUiItem("↖", isRecommended = false),
+                        LaneUiItem("⬆️", isRecommended = false),
+                        LaneUiItem("↗", isRecommended = true)
+                    )
+                }
                 ActiveManeuverUiModel(
                     maneuverType = nav.maneuver,
                     distanceText = distText,
                     actionLabelVi = labelVi,
                     streetName = nav.streetName.ifBlank { fusedUiState.currentStreet.ifBlank { "Đang dẫn đường" } },
-                    laneHints = lanes
+                    laneHints = laneItems.map { it.glyph },
+                    recommendedLanes = laneItems
                 )
+            }
+
+            val rideTrackUiItems = remember(rideTracks) {
+                rideTracks.map { t ->
+                    RideTrackUiItem(
+                        id = t.id,
+                        title = t.title,
+                        sourcePackage = t.sourcePackage,
+                        startTimeEpochMs = t.startTimeEpochMs,
+                        endTimeEpochMs = t.endTimeEpochMs,
+                        totalDistanceMeters = t.totalDistanceMeters,
+                        maxSpeedKmh = t.maxSpeedKmh,
+                        avgSpeedKmh = t.avgSpeedKmh,
+                        pointCount = t.pointCount
+                    )
+                }
+            }
+
+            val doctorBlockedCount = remember(doctorReport) {
+                doctorReport.items.count { it.mandatory && it.status == CheckStatus.BLOCKED }
+            }
+
+            val buildWatchSnapshotForRaster: () -> TacticalNavSnapshot = {
+                (app.watchOutputEventConsumer.latestSnapshot.value
+                    ?: TacticalNavSnapshot(
+                        timestampMs = System.currentTimeMillis(),
+                        scenario = WatchCardScenario.STANDARD_MANEUVER,
+                        priority = DispatchPriority.MILESTONE_NORMAL,
+                        watchDisplayRotation = watchDisplayRotation,
+                        maneuver = liveManeuver.maneuverType,
+                        distanceToTurnMeters = fusedUiState.currentNav?.distanceMeters ?: 487,
+                        primaryStreetName = liveManeuver.streetName,
+                        currentSpeedKmh = speedTelemetry?.speedKmh ?: 29,
+                        speedLimitKmh = fusedUiState.effectiveLimitKmh.takeIf { it > 0 } ?: configuredSpeedLimitKmh,
+                        etaText = (fusedUiState.tripSummary ?: defaultTripSummary).etaClockText,
+                        remainingMinutesLabel = (fusedUiState.tripSummary ?: defaultTripSummary).remainingMinutesLabel,
+                        remainingDistanceLabel = (fusedUiState.tripSummary ?: defaultTripSummary).remainingDistanceLabel,
+                        routeProgressRatio = (fusedUiState.tripSummary ?: defaultTripSummary).progressRatio
+                    )).copy(watchDisplayRotation = watchDisplayRotation)
+            }
+
+            val renderLayer2Async: suspend (exportBin: Boolean) -> Unit = { exportBin ->
+                val snap = buildWatchSnapshotForRaster()
+                val result = withContext(Dispatchers.Default) {
+                    val frame = app.rasterRenderer.renderFrame(snap, isNightMode = isNightAmoled)
+                    if (exportBin) {
+                        val quantized = FloydSteinbergQuantizer.quantize240(frame.rawRgba)
+                        val binBytes = Gen2WatchfaceBinPackager.packExperimentalBin(quantized, frame.rotation.degrees)
+                        val hdr = Gen2WatchfaceBinPackager.parseAndVerifyHeader(binBytes)
+                        Triple(frame, binBytes.size, hdr != null)
+                    } else {
+                        Triple(frame, 0, true)
+                    }
+                }
+                val (frame, binSize, crcOk) = result
+                latestLayer2PngBytes = frame.compressedPngBytes
+                if (exportBin) {
+                    val photoSync = app.watchTransportRegistry.adapterFor(TransportKind.WATCHFACE_PHOTO_SYNC) as? WatchfacePhotoSyncAdapter
+                    val exported = photoSync?.pushRasterFrame(frame, snap) ?: false
+                    lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .bin3652=${binSize / 1024}KB | CRC=${if (crcOk) "OK" else "ERR"} | Saved=$exported"
+                }
+            }
+
+            LaunchedEffect(watchColorMode, watchDisplayRotation, isNightAmoled, fusedUiState.currentNav?.maneuverKey, speedTelemetry?.speedKmh) {
+                if (watchColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
+                    renderLayer2Async(false)
+                }
             }
 
             val liveHazardBannerText = remember(fusedUiState.activeHazard, fusedUiState.activeAlerts) {
@@ -416,7 +503,7 @@ class MainActivity : ComponentActivity() {
                             sourceMode = fusedUiState.sourceMode,
                             averageSpeedZone = fusedUiState.averageSpeedZone,
                             renderedWatchCard = latestRenderedCard ?: lastDispatchedCard,
-                            doctorScoreBadge = "🩺 ${doctorReport.passedCount}/${doctorReport.totalApplicableCount}",
+                            doctorScoreBadge = "${doctorReport.passedCount}/${doctorReport.totalApplicableCount}",
                             onOpenDoctor = {
                                 doctorRefreshTick.intValue++
                                 app.wazeModDataApiClient.refreshAvailability()
@@ -426,6 +513,36 @@ class MainActivity : ComponentActivity() {
                             wristVoiceState = wristVoiceState,
                             onTriggerWristVoice = {
                                 app.orchestrationBus.dispatch(OrchestratorCommand.TriggerWristGemini("HUD_MANUAL_MIC_BUTTON"))
+                            },
+                            micRmsDbfs = micRmsDbfs,
+                            activeAlerts = fusedUiState.activeAlerts,
+                            activeGeminiCard = fusedUiState.activeGeminiCard,
+                            rideTracks = rideTrackUiItems,
+                            layer2PreviewPngBytes = latestLayer2PngBytes,
+                            doctorBlockedCount = doctorBlockedCount,
+                            nextManeuverType = fusedUiState.currentNav?.nextManeuver,
+                            onLaunchGeminiDestination = { query ->
+                                destinationInput = query
+                                scope.launch {
+                                    val res = app.zeroApiRoutingEngine.startZeroApiNavigation(
+                                        rawDestinationInput = query,
+                                        mode = TravelMode.TWO_WHEELER,
+                                        autoReturnToHudWithPip = autoPipCoexistence,
+                                        targetCoordinatesTracker = { lat, lng ->
+                                            app.speedometerEngine.setTargetDestination(lat, lng)
+                                        }
+                                    )
+                                    routingStatusMessage = res.fold(
+                                        onSuccess = { uri -> "Gemini dẫn đường (mode=l): $uri" },
+                                        onFailure = { err -> "Lỗi mở Maps: ${err.message}" }
+                                    )
+                                }
+                            },
+                            onDeleteRideTrack = { trackId ->
+                                scope.launch { app.database.rideTrackDao().deleteById(trackId) }
+                            },
+                            onGenerateWatchRasterPreview = {
+                                scope.launch { renderLayer2Async(false) }
                             },
                             onSelectTab = { tab ->
                                 app.orchestrationBus.dispatch(OrchestratorCommand.SwitchCockpitTab(tab))
@@ -570,6 +687,7 @@ class MainActivity : ComponentActivity() {
                             preferWazeWhenBothNavigating = preferWazeBothNav,
                             manualSpeedoWhenIdle = manualSpeedoWhenIdle,
                             statusToast = doctorStatusToast,
+                            detectedWazePackages = wazeApiStatus.availablePackages,
                             onBack = { activeScreen = ActiveScreen.HUD },
                             onRefreshChecks = {
                                 doctorRefreshTick.intValue++
@@ -810,32 +928,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onRenderLayer2AndExportBin = {
-                                scope.launch {
-                                    val snap = app.watchOutputEventConsumer.latestSnapshot.value
-                                        ?: TacticalNavSnapshot(
-                                            timestampMs = System.currentTimeMillis(),
-                                            scenario = WatchCardScenario.STANDARD_MANEUVER,
-                                            priority = DispatchPriority.MILESTONE_NORMAL,
-                                            watchDisplayRotation = watchDisplayRotation,
-                                            maneuver = ManeuverType.TURN_RIGHT,
-                                            distanceToTurnMeters = 487,
-                                            primaryStreetName = "Võ Văn Kiệt",
-                                            currentSpeedKmh = 29,
-                                            speedLimitKmh = 50,
-                                            etaText = "16:22",
-                                            remainingMinutesLabel = "32 ph",
-                                            remainingDistanceLabel = "15 km",
-                                            routeProgressRatio = 0.34f
-                                        )
-                                    val frame = app.rasterRenderer.renderFrame(snap.copy(watchDisplayRotation = watchDisplayRotation), isNightMode = isNightAmoled)
-                                    val quantized = FloydSteinbergQuantizer.quantize240(frame.rawRgba)
-                                    val binBytes = Gen2WatchfaceBinPackager.packExperimentalBin(quantized, frame.rotation.degrees)
-                                    val hdr = Gen2WatchfaceBinPackager.parseAndVerifyHeader(binBytes)
-                                    val photoSync = app.watchTransportRegistry.adapterFor(TransportKind.WATCHFACE_PHOTO_SYNC) as? WatchfacePhotoSyncAdapter
-                                    val exported = photoSync?.pushRasterFrame(frame, snap) ?: false
-                                    lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .bin3652=${binBytes.size / 1024}KB | CRC=${if (hdr != null) "OK" else "ERR"} | Saved=$exported"
-                                }
+                                scope.launch { renderLayer2Async(true) }
                             },
+                            layer2PreviewPngBytes = latestLayer2PngBytes,
                             onSyncHealthConnect = {
                                 if (!isHealthAvailable) {
                                     gnssStatusMessage = "Health Connect chưa khả dụng trên thiết bị này"

@@ -1,0 +1,52 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Watch bezel shadow/side crown pill inside safe zone [24..84] -->
+    <path
+        android:fillColor="#4B5563"
+        android:pathData="M73.5,48.5h2.5a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2h-2.5z" />
+    <!-- Redmi Watch 5 Lite rounded metallic bezel -->
+    <path
+        android:fillColor="#2A3548"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="1.8"
+        android:pathData="M43,27h22a9,9 0,0 1,9 9v36a9,9 0,0 1,-9 9h-22a9,9 0,0 1,-9 -9v-36a9,9 0,0 1,9 -9z" />
+    <!-- Inner true black AMOLED display -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M44,31h20a6,6 0,0 1,6 6v34a6,6 0,0 1,-6 6h-20a6,6 0,0 1,-6 -6v-34a6,6 0,0 1,6 -6z" />
+    <!-- Turn-right navigation arrow shaft (vivid Google Maps blue) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#1A73E8"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M47,62v-11a6,6 0,0 1,6 -6h8" />
+    <!-- Turn-right arrowhead (vibrant ETA green) -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M58,38.5l10,6.5l-10,6.5z" />
+    <!-- Subtle speed arc indicator near bottom of watch screen -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E676"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M44,71h13" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#29B6F6"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M59,71h5" />
+    <!-- Glowing rider puck dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47,57a4.6,4.6 0,1 0,0.01 0z" />
+    <path
+        android:fillColor="#1A73E8"
+        android:pathData="M47,58.6a3,3 0,1 0,0.01 0z" />
+</vector>

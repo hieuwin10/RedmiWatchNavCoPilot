@@ -1,0 +1,34 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Crown pill -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M73.5,48.5h2.5a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2h-2.5z" />
+    <!-- Watch bezel outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M43,27h22a9,9 0,0 1,9 9v36a9,9 0,0 1,-9 9h-22a9,9 0,0 1,-9 -9v-36a9,9 0,0 1,9 -9z" />
+    <!-- Turn-right navigation arrow -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M47,62v-11a6,6 0,0 1,6 -6h7" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,38.5l9.5,6.5l-9.5,6.5z" />
+    <!-- Progress bar -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M44,71h20" />
+</vector>

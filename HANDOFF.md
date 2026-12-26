@@ -3,8 +3,8 @@
 Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới.
 
 ## Trạng thái
-- Roadmap M0→M6. **Hoàn tất: M0, M1, M2, M3, M4, M5, M6** (`90/90` unit test, `:app:assembleDebug` OK — `app-debug.apk` 74 MB, `versionCode = 2`, `versionName = "1.0.0-m6"`).
-  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 5`, `fusion: 7`, `hud: 9`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 15` (0 failures, 0 errors, 0 skipped).
+- Roadmap M0→M6 + UI Polish. **Hoàn tất: M0, M1, M2, M3, M4, M5, M6 & UI Polish** (`95/95` unit test, `:app:assembleDebug` OK — `app-debug.apk` 75 MB, `versionCode = 2`, `versionName = "1.0.0-m6"`).
+  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 5`, `fusion: 7`, `hud: 14`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 15` (0 failures, 0 errors, 0 skipped).
 - Spec gốc: `docs/handoff/00..04-*.md`. Skill dự án (kiến trúc + kịch bản Waze/GMaps): `docs/handoff/SKILL.md`.
 - Script dựng môi trường (idempotent): `tools/env-setup.sh` (Android SDK 34/35/36, JDK 21, Gradle 8.8).
 
@@ -61,6 +61,17 @@ Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới
   - `NavCoPilotApplication.kt` nối `rasterRenderer`, `watchTransportRegistry`, `watchGnssSyncRepository`, và `onTrimMemory()` hardening.
   - `MainActivity.kt` nối `PermissionController.createRequestPermissionResultContract()`, `OpenDocument` `.gpx`, collector Room `rideTracks`, và toàn bộ callback Lab Section 5.
   - `app/build.gradle.kts`: nâng `versionCode = 2`, `versionName = "1.0.0-m6"`.
+
+## Đã hoàn thành trong UI Polish (Phone/Tablet Coolwalk + Watch Bezel + Adaptive Icon)
+- **Adaptive Vector Launcher Icon (`:app`):** `ic_launcher_background.xml`, `ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `mipmap-anydpi-v26/ic_launcher.xml` & `ic_launcher_round.xml`, nối `android:icon` / `android:roundIcon` trong Manifest, và `SystemBarStyle.dark(...)` cho `enableEdgeToEdge()`.
+- **Tách module `:hud` & xóa `M1CoolwalkCockpitScreen.kt` cũ:**
+  - `HudVisualHelpers.kt`: `resolveCockpitLayoutClass` (4 breakpoint), `computeAntiBurnInOffsetDp` (Lissajous `±4dp` sau 60s Night AMOLED), formatter media/khoảng cách/thời lượng, `normalizeMicRmsBars` 7 cột.
+  - `ManeuverVectorCanvas.kt`: icon vector Compose Canvas cho đủ 24 `ManeuverType`.
+  - `RedmiWatchTwinFrame.kt`: khung kim loại Redmi Watch 5 Lite `410×502` / `502×410` kèm núm xoay cạnh phải, hiển thị trực tiếp PNG Layer 2 (hoặc fallback).
+  - `WristGeminiWaveformOverlay.kt`: banner sóng âm 7 cột theo RMS dBFS + strip trả lời Gemini có nút dẫn đường 1 chạm `mode=l`.
+  - `HudDialogsAndCards.kt`: `UniversalMediaCard` (`DUCK 25%` + progress bar), `QuickDestinationAndPipCard`, `CoolwalkOrientationDialog` (grid 2 cột, nổi bật `180° USB ▲`), `SpeedLimitPresetDialog` (biển tròn VN), `AddSavedPlaceDialog` (tương phản rõ cả Day/Night + emoji chips).
+- **4 bố cục thích ứng (`CoolwalkCockpitScreen.kt`):** ưu tiên Phone Portrait (`0°`/`180° USB▲`, header gọn không tràn, Utility Strip 48dp, dock đáy kèm nút tròn `🎙️`), Tablet Portrait (2 cột phụ), Phone Landscape & Tablet Landscape (NavRail fix lỗi lặp emoji `🩺🩺`). Tab `↱ Turn` dùng vector 136dp + lane highlight; tab `☰ List` thêm lịch sử hành trình GNSS/`.GPX` từ Room.
+- **Permission Doctor & USB Lab:** progress bar sẵn sàng, tách nhóm Bắt buộc / Tùy chọn, chip gói Waze Mod/WYN, filter nhanh theo mục trong Lab, Canvas dBFS meter có vạch chia `-40/-20/-6 dB`, khung xem trước PNG `410×502` thật trong Lab mục 5.
 
 ## Checklist kiểm thử thực địa (`adb` — `TC-01..TC-09`)
 - **TC-01 (Cài đặt):** `adb install -r -g app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n com.redmiwatch.navcopilot/.MainActivity`

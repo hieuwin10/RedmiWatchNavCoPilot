@@ -38,12 +38,36 @@ data class SavedPlaceUiItem(
 )
 
 @Immutable
+data class LaneUiItem(
+    val glyph: String,
+    val isRecommended: Boolean = false
+)
+
+@Immutable
+data class RideTrackUiItem(
+    val id: Long,
+    val title: String,
+    val sourcePackage: String,
+    val startTimeEpochMs: Long,
+    val endTimeEpochMs: Long,
+    val totalDistanceMeters: Float,
+    val maxSpeedKmh: Float,
+    val avgSpeedKmh: Float,
+    val pointCount: Int
+)
+
+@Immutable
 data class ActiveManeuverUiModel(
     val maneuverType: ManeuverType = ManeuverType.TURN_RIGHT,
     val distanceText: String = "487 m",
     val actionLabelVi: String = "Rẽ phải",
     val streetName: String = "Võ Văn Kiệt",
-    val laneHints: List<String> = listOf("↖", "⬆️", "↗")
+    val laneHints: List<String> = listOf("↖", "⬆️", "↗"),
+    val recommendedLanes: List<LaneUiItem> = listOf(
+        LaneUiItem("↖", isRecommended = false),
+        LaneUiItem("⬆️", isRecommended = false),
+        LaneUiItem("↗", isRecommended = true)
+    )
 )
 
 fun ManeuverType.toGlyphAndViLabel(): Pair<String, String> = when (this) {
