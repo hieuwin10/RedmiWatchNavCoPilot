@@ -70,7 +70,7 @@ enum class DispatchPriority(val level: Int) {
 
 enum class HapticMilestone { IDLE, NEW_MANEUVER, M500, M200, M50_NOW, ARRIVED }
 
-enum class NavSource { GOOGLE_MAPS, WAZE, WAZE_MOD, GEMINI, SYSTEM_GPS, BENCH_SIMULATOR, UNKNOWN }
+enum class NavSource { GOOGLE_MAPS, WAZE, WAZE_MOD, WYN, GEMINI, SYSTEM_GPS, BENCH_SIMULATOR, UNKNOWN }
 
 enum class FusionMode { AUTO_FUSION, GMAPS_ONLY, WAZE_ONLY, STANDBY_COCKPIT }
 

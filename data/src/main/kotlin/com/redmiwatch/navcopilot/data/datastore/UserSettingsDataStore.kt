@@ -7,9 +7,12 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.redmiwatch.navcopilot.core.model.RadarSourcePreference
 import com.redmiwatch.navcopilot.core.model.TravelMode
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
+import com.redmiwatch.navcopilot.core.model.WatchFontProfile
 import com.redmiwatch.navcopilot.core.model.WatchMapColorMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -32,6 +35,28 @@ class UserSettingsDataStore(private val context: Context) {
         private val KEY_HUD_THEME_PREFERENCE = stringPreferencesKey("hud_theme_preference")
         private val KEY_AUTO_PIP_COEXISTENCE = booleanPreferencesKey("auto_pip_coexistence")
 
+        // M3 + M4 persisted preferences
+        private val KEY_RADAR_SOURCE_PREF = stringPreferencesKey("radar_source_preference")
+        private val KEY_WAZE_HEADLESS_LEASE = booleanPreferencesKey("waze_headless_lease_enabled")
+        private val KEY_WAZE_HEADLESS_MUTE = booleanPreferencesKey("waze_headless_mute_enabled")
+        private val KEY_PREFER_WAZE_BOTH_NAV = booleanPreferencesKey("prefer_waze_when_both_navigating")
+        private val KEY_MANUAL_SPEEDO_WHEN_IDLE = booleanPreferencesKey("manual_speedo_when_idle")
+        private val KEY_MI_FITNESS_CONFIRMED = booleanPreferencesKey("mi_fitness_confirmed")
+        private val KEY_OEM_AUTOSTART_CONFIRMED = booleanPreferencesKey("oem_autostart_confirmed")
+        private val KEY_WAZE_AUTO_DETECT = booleanPreferencesKey("waze_auto_detect_enabled")
+        private val KEY_WAZE_WHITELIST_SET = stringSetPreferencesKey("waze_whitelist_map")
+
+        // WatchFontProfile keys
+        private val KEY_FONT_MAX_VPX = intPreferencesKey("watch_font_max_vpx")
+        private val KEY_FONT_MAX_LINES = intPreferencesKey("watch_font_max_lines")
+        private val KEY_FONT_BRAILLE_BLANK = booleanPreferencesKey("watch_font_braille_blank")
+        private val KEY_FONT_HEAVY_BOX = booleanPreferencesKey("watch_font_heavy_box")
+        private val KEY_FONT_ROUND_CORNERS = booleanPreferencesKey("watch_font_round_corners")
+        private val KEY_FONT_SHADE_BLOCKS = booleanPreferencesKey("watch_font_shade_blocks")
+        private val KEY_FONT_ARROW_EMOJIS = booleanPreferencesKey("watch_font_arrow_emojis")
+        private val KEY_FONT_COLOR_BLOCKS = booleanPreferencesKey("watch_font_color_blocks")
+        private val KEY_FONT_BLOCKED_CPS = stringPreferencesKey("watch_font_blocked_codepoints")
+
         const val DEFAULT_ORIENTATION_MODE = "AUTO_FULL_4WAY"
         const val DEFAULT_AUTO_LOCK_SPEED_KMH = 15
         const val DEFAULT_SPEED_LIMIT_KMH = 50
@@ -46,6 +71,14 @@ class UserSettingsDataStore(private val context: Context) {
     /** Non-blocking O(1) cache for PhoneGpsSpeedometerEngine. */
     @Volatile
     var cachedSpeedLimitKmh: Int = DEFAULT_SPEED_LIMIT_KMH
+        private set
+
+    @Volatile
+    var cachedWazeAutoDetectEnabled: Boolean = true
+        private set
+
+    @Volatile
+    var cachedWazeWhitelistMap: Map<String, String> = mapOf("com.waze" to "FULL_WAZE")
         private set
 
     val pinnedWatchMacAddress: Flow<String?> = context.navCoPilotDataStore.data.map { prefs ->
@@ -95,6 +128,79 @@ class UserSettingsDataStore(private val context: Context) {
 
     val autoPipCoexistence: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
         prefs[KEY_AUTO_PIP_COEXISTENCE] ?: true
+    }
+
+    val radarSourcePreference: Flow<RadarSourcePreference> = context.navCoPilotDataStore.data.map { prefs ->
+        val raw = prefs[KEY_RADAR_SOURCE_PREF]
+        RadarSourcePreference.entries.firstOrNull { it.name == raw } ?: RadarSourcePreference.AUTO
+    }
+
+    val wazeHeadlessLeaseEnabled: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_WAZE_HEADLESS_LEASE] ?: false
+    }
+
+    val wazeHeadlessMuteEnabled: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_WAZE_HEADLESS_MUTE] ?: true
+    }
+
+    val preferWazeWhenBothNavigating: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_PREFER_WAZE_BOTH_NAV] ?: false
+    }
+
+    val manualSpeedoWhenIdle: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_MANUAL_SPEEDO_WHEN_IDLE] ?: false
+    }
+
+    val miFitnessConfirmed: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_MI_FITNESS_CONFIRMED] ?: false
+    }
+
+    val oemAutostartConfirmed: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        prefs[KEY_OEM_AUTOSTART_CONFIRMED] ?: false
+    }
+
+    val wazeAutoDetectEnabled: Flow<Boolean> = context.navCoPilotDataStore.data.map { prefs ->
+        val enabled = prefs[KEY_WAZE_AUTO_DETECT] ?: true
+        cachedWazeAutoDetectEnabled = enabled
+        enabled
+    }
+
+    val wazeWhitelistMap: Flow<Map<String, String>> = context.navCoPilotDataStore.data.map { prefs ->
+        val set = prefs[KEY_WAZE_WHITELIST_SET]
+        val map = if (set == null) {
+            mapOf(
+                "com.waze" to "FULL_WAZE",
+                "com.chisadin.wazemod" to "FULL_WAZE",
+                "com.chisadin.linhtinh" to "FULL_WAZE"
+            )
+        } else {
+            set.mapNotNull { entry ->
+                val idx = entry.indexOf('=')
+                if (idx <= 0 || idx >= entry.lastIndex) null
+                else entry.substring(0, idx) to entry.substring(idx + 1)
+            }.toMap()
+        }
+        cachedWazeWhitelistMap = map
+        map
+    }
+
+    val watchFontProfile: Flow<WatchFontProfile> = context.navCoPilotDataStore.data.map { prefs ->
+        val blocked = prefs[KEY_FONT_BLOCKED_CPS]
+            ?.split(',')
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            ?.toSet()
+            .orEmpty()
+        WatchFontProfile(
+            maxLineVirtualPx = prefs[KEY_FONT_MAX_VPX] ?: 348,
+            maxBodyLines = prefs[KEY_FONT_MAX_LINES] ?: 8,
+            supportBrailleBlank = prefs[KEY_FONT_BRAILLE_BLANK] ?: true,
+            supportHeavyBoxDrawing = prefs[KEY_FONT_HEAVY_BOX] ?: true,
+            supportRoundCorners = prefs[KEY_FONT_ROUND_CORNERS] ?: true,
+            supportShadeBlocks = prefs[KEY_FONT_SHADE_BLOCKS] ?: true,
+            supportArrowEmojis = prefs[KEY_FONT_ARROW_EMOJIS] ?: true,
+            supportColorBlockEmojis = prefs[KEY_FONT_COLOR_BLOCKS] ?: true,
+            blockedCodepoints = blocked
+        )
     }
 
     suspend fun setPinnedWatchMacAddress(mac: String?) {
@@ -166,6 +272,77 @@ class UserSettingsDataStore(private val context: Context) {
     suspend fun setAutoPipCoexistence(enabled: Boolean) {
         context.navCoPilotDataStore.edit { prefs ->
             prefs[KEY_AUTO_PIP_COEXISTENCE] = enabled
+        }
+    }
+
+    suspend fun setRadarSourcePreference(pref: RadarSourcePreference) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_RADAR_SOURCE_PREF] = pref.name
+        }
+    }
+
+    suspend fun setWazeHeadlessLeaseEnabled(enabled: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_WAZE_HEADLESS_LEASE] = enabled
+        }
+    }
+
+    suspend fun setWazeHeadlessMuteEnabled(enabled: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_WAZE_HEADLESS_MUTE] = enabled
+        }
+    }
+
+    suspend fun setPreferWazeWhenBothNavigating(enabled: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_PREFER_WAZE_BOTH_NAV] = enabled
+        }
+    }
+
+    suspend fun setManualSpeedoWhenIdle(enabled: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_MANUAL_SPEEDO_WHEN_IDLE] = enabled
+        }
+    }
+
+    suspend fun setMiFitnessConfirmed(confirmed: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_MI_FITNESS_CONFIRMED] = confirmed
+        }
+    }
+
+    suspend fun setOemAutostartConfirmed(confirmed: Boolean) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_OEM_AUTOSTART_CONFIRMED] = confirmed
+        }
+    }
+
+    suspend fun setWazeAutoDetectEnabled(enabled: Boolean) {
+        cachedWazeAutoDetectEnabled = enabled
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_WAZE_AUTO_DETECT] = enabled
+        }
+    }
+
+    suspend fun setWazeWhitelistEntry(packageName: String, trustModeName: String) {
+        val updated = cachedWazeWhitelistMap.toMutableMap().apply { put(packageName, trustModeName) }
+        cachedWazeWhitelistMap = updated
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_WAZE_WHITELIST_SET] = updated.entries.map { "${it.key}=${it.value}" }.toSet()
+        }
+    }
+
+    suspend fun setWatchFontProfile(profile: WatchFontProfile) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_FONT_MAX_VPX] = profile.maxLineVirtualPx.coerceIn(220, 400)
+            prefs[KEY_FONT_MAX_LINES] = profile.maxBodyLines.coerceIn(4, 10)
+            prefs[KEY_FONT_BRAILLE_BLANK] = profile.supportBrailleBlank
+            prefs[KEY_FONT_HEAVY_BOX] = profile.supportHeavyBoxDrawing
+            prefs[KEY_FONT_ROUND_CORNERS] = profile.supportRoundCorners
+            prefs[KEY_FONT_SHADE_BLOCKS] = profile.supportShadeBlocks
+            prefs[KEY_FONT_ARROW_EMOJIS] = profile.supportArrowEmojis
+            prefs[KEY_FONT_COLOR_BLOCKS] = profile.supportColorBlockEmojis
+            prefs[KEY_FONT_BLOCKED_CPS] = profile.blockedCodepoints.joinToString(",")
         }
     }
 }

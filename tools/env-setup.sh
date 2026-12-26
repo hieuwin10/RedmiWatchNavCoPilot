@@ -122,5 +122,5 @@ description: Architecture, pinned specification index, build toolchain, and watc
 - **Policy:** app never speaks traffic/nav TTS (TTS only for Wrist Gemini); watch HUD + haptics only.
 EOF
 
-chmod +x "$HOME/env-setup.sh"
+[ -f "$HOME/env-setup.sh" ] && chmod +x "$HOME/env-setup.sh" || true
 echo "env-setup.sh completed successfully."

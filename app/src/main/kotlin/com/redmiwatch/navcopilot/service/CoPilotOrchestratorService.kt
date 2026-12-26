@@ -112,6 +112,8 @@ class CoPilotOrchestratorService : Service() {
         if (hasLocationPermission) {
             app.speedometerEngine.startSpeedometer()
         }
+        app.externalMediaSessionBridge.start()
+        app.wazeModDataApiClient.connectBestAvailable()
 
         if (!isObservingGatekeeper) {
             isObservingGatekeeper = true
@@ -129,7 +131,12 @@ class CoPilotOrchestratorService : Service() {
     }
 
     override fun onDestroy() {
-        (applicationContext as? NavCoPilotApplication)?.speedometerEngine?.stopSpeedometerImmediate()
+        (applicationContext as? NavCoPilotApplication)?.let { app ->
+            app.externalMediaSessionBridge.stop()
+            app.wazeModDataApiClient.disconnect()
+            app.speedometerEngine.stopSpeedometerImmediate()
+            app.watchNotificationDispatcher.clearAllWatchCards()
+        }
         serviceScope.cancel()
         _isRunning.value = false
         _activeFgsMask.value = 0
@@ -138,7 +145,12 @@ class CoPilotOrchestratorService : Service() {
     }
 
     private fun shutdownToZeroBattery() {
-        (applicationContext as? NavCoPilotApplication)?.speedometerEngine?.stopSpeedometerImmediate()
+        (applicationContext as? NavCoPilotApplication)?.let { app ->
+            app.externalMediaSessionBridge.stop()
+            app.wazeModDataApiClient.disconnect()
+            app.speedometerEngine.stopSpeedometerImmediate()
+            app.watchNotificationDispatcher.clearAllWatchCards()
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         _isRunning.value = false
         _activeFgsMask.value = 0

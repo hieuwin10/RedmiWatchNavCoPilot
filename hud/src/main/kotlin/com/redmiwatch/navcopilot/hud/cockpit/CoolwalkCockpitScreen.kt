@@ -72,12 +72,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.redmiwatch.navcopilot.core.model.AverageSpeedZoneInfo
 import com.redmiwatch.navcopilot.core.model.CockpitViewTab
 import com.redmiwatch.navcopilot.core.model.ConnectedWatchInfo
 import com.redmiwatch.navcopilot.core.model.ExternalMediaState
 import com.redmiwatch.navcopilot.core.model.GatekeeperState
 import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.MediaAction
+import com.redmiwatch.navcopilot.core.model.NavSourceMode
+import com.redmiwatch.navcopilot.core.model.RenderedWatchTextCard
 import com.redmiwatch.navcopilot.core.model.SpeedTelemetry
 import com.redmiwatch.navcopilot.core.model.TravelMode
 import com.redmiwatch.navcopilot.core.model.TripSummaryMetrics
@@ -153,7 +156,13 @@ fun CoolwalkCockpitScreen(
     onAddSavedPlace: (title: String, emoji: String, address: String, mode: TravelMode) -> Unit,
     onDeleteSavedPlace: (Long) -> Unit,
     onMediaAction: (MediaAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sourceMode: NavSourceMode = NavSourceMode.GMAPS_ONLY,
+    averageSpeedZone: AverageSpeedZoneInfo? = null,
+    renderedWatchCard: RenderedWatchTextCard? = null,
+    doctorScoreBadge: String = "Doctor",
+    onOpenDoctor: () -> Unit = {},
+    onOpenLab: () -> Unit = {}
 ) {
     val palette = LocalCoolwalkPalette.current
     val cameraController = remember { BearingLocked3DCameraController() }
@@ -213,6 +222,7 @@ fun CoolwalkCockpitScreen(
                         travelMode = preferredTravelMode,
                         isLabBypassEnabled = isLabBypassEnabled,
                         orientationState = orientationState,
+                        doctorScoreBadge = doctorScoreBadge,
                         onSelectTab = onSelectTab,
                         onCycleThemeMode = onCycleThemeMode,
                         onCycleTravelMode = {
@@ -220,6 +230,8 @@ fun CoolwalkCockpitScreen(
                             onSelectTravelMode(all[(all.indexOf(preferredTravelMode) + 1) % all.size])
                         },
                         onToggleLabBypass = { onToggleLabBypass(!isLabBypassEnabled) },
+                        onOpenDoctor = onOpenDoctor,
+                        onOpenLab = onOpenLab,
                         onCycleOrientation = onCycleOrientation,
                         onQuickLockOrientation = onQuickLockOrientation,
                         onLongPressOrientation = { showOrientationDialog = true },
@@ -242,6 +254,8 @@ fun CoolwalkCockpitScreen(
                         effectiveLimitKmh = effectiveLimitKmh,
                         isOverspeed = isOverspeed,
                         hazardBannerText = effectiveHazardBanner,
+                        sourceMode = sourceMode,
+                        averageSpeedZone = averageSpeedZone,
                         vehicleLat = vehicleLat,
                         vehicleLng = vehicleLng,
                         bearingDeg = bearingDeg,
@@ -255,6 +269,8 @@ fun CoolwalkCockpitScreen(
                         onCycleOrientation = onCycleOrientation,
                         onQuickLockOrientation = onQuickLockOrientation,
                         onLongPressOrientation = { showOrientationDialog = true },
+                        onOpenDoctor = onOpenDoctor,
+                        onOpenLab = onOpenLab,
                         onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                         onRecenterCamera = { cameraController.recenter() },
                         onLaunchSavedPlace = { place ->
@@ -288,6 +304,7 @@ fun CoolwalkCockpitScreen(
                             isOverspeed = isOverspeed,
                             hazardBannerText = effectiveHazardBanner,
                             tripSummary = tripSummary,
+                            renderedWatchCard = renderedWatchCard,
                             onCycleWatchColorMode = onCycleWatchColorMode,
                             onCycleWatchRotation = onCycleWatchRotation,
                             onToggleLabBypass = onToggleLabBypass,
@@ -341,6 +358,8 @@ fun CoolwalkCockpitScreen(
                         effectiveLimitKmh = effectiveLimitKmh,
                         isOverspeed = isOverspeed,
                         hazardBannerText = effectiveHazardBanner,
+                        sourceMode = sourceMode,
+                        averageSpeedZone = averageSpeedZone,
                         vehicleLat = vehicleLat,
                         vehicleLng = vehicleLng,
                         bearingDeg = bearingDeg,
@@ -354,6 +373,8 @@ fun CoolwalkCockpitScreen(
                         onCycleOrientation = onCycleOrientation,
                         onQuickLockOrientation = onQuickLockOrientation,
                         onLongPressOrientation = { showOrientationDialog = true },
+                        onOpenDoctor = onOpenDoctor,
+                        onOpenLab = onOpenLab,
                         onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                         onRecenterCamera = { cameraController.recenter() },
                         onLaunchSavedPlace = { place ->
@@ -407,6 +428,7 @@ fun CoolwalkCockpitScreen(
                             isOverspeed = isOverspeed,
                             hazardBannerText = effectiveHazardBanner,
                             tripSummary = tripSummary,
+                            renderedWatchCard = renderedWatchCard,
                             onCycleWatchColorMode = onCycleWatchColorMode,
                             onCycleWatchRotation = onCycleWatchRotation,
                             onToggleLabBypass = onToggleLabBypass,
@@ -479,6 +501,8 @@ private fun PrimaryGnaviPane(
     effectiveLimitKmh: Int,
     isOverspeed: Boolean,
     hazardBannerText: String?,
+    sourceMode: NavSourceMode,
+    averageSpeedZone: AverageSpeedZoneInfo?,
     vehicleLat: Double,
     vehicleLng: Double,
     bearingDeg: Float,
@@ -492,6 +516,8 @@ private fun PrimaryGnaviPane(
     onCycleOrientation: () -> Unit,
     onQuickLockOrientation: () -> Unit,
     onLongPressOrientation: () -> Unit,
+    onOpenDoctor: () -> Unit,
+    onOpenLab: () -> Unit,
     onOpenSpeedLimitDialog: () -> Unit,
     onRecenterCamera: () -> Unit,
     onLaunchSavedPlace: (SavedPlaceUiItem) -> Unit,
@@ -543,13 +569,16 @@ private fun PrimaryGnaviPane(
                         clockText = clockText,
                         accuracyMeters = accuracyMeters,
                         isWatchConnected = isWatchConnected,
+                        sourceMode = sourceMode,
                         orientationState = orientationState,
                         showCompactHeaderControls = showCompactHeaderControls,
                         themeMode = themeMode,
                         onCycleThemeMode = onCycleThemeMode,
                         onCycleOrientation = onCycleOrientation,
                         onQuickLockOrientation = onQuickLockOrientation,
-                        onLongPressOrientation = onLongPressOrientation
+                        onLongPressOrientation = onLongPressOrientation,
+                        onOpenDoctor = onOpenDoctor,
+                        onOpenLab = onOpenLab
                     )
 
                     Zone2ManeuverCard(activeManeuver = activeManeuver)
@@ -575,6 +604,25 @@ private fun PrimaryGnaviPane(
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    averageSpeedZone?.let { avg ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFFE65100))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "🟨 AVG ${avg.recommendedSpeedKmh} km/h • Còn ${avg.remainingMeters} m (${avg.progressPercent}%)",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
@@ -650,13 +698,16 @@ private fun Zone1StatusStrip(
     clockText: String,
     accuracyMeters: Int,
     isWatchConnected: Boolean,
+    sourceMode: NavSourceMode,
     orientationState: OrientationUiState,
     showCompactHeaderControls: Boolean,
     themeMode: HudThemeMode,
     onCycleThemeMode: () -> Unit,
     onCycleOrientation: () -> Unit,
     onQuickLockOrientation: () -> Unit,
-    onLongPressOrientation: () -> Unit
+    onLongPressOrientation: () -> Unit,
+    onOpenDoctor: () -> Unit,
+    onOpenLab: () -> Unit
 ) {
     val palette = LocalCoolwalkPalette.current
     Row(
@@ -692,7 +743,7 @@ private fun Zone1StatusStrip(
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
-                    text = if (isWatchConnected) "GG+Waze • BT🟢" else "GG+Waze • BT⚪",
+                    text = "${sourceMode.shortBadge} • ${if (isWatchConnected) "BT🟢" else "BT⚪"}",
                     color = palette.etaAccentGreen,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
@@ -702,7 +753,7 @@ private fun Zone1StatusStrip(
 
         if (showCompactHeaderControls) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -710,11 +761,40 @@ private fun Zone1StatusStrip(
                         .heightIn(min = 36.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(palette.streetPillBg)
-                        .clickable(onClick = onCycleThemeMode)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .clickable(onClick = onOpenDoctor)
+                        .padding(horizontal = 7.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(themeMode.iconAndLabel, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("🩺", fontSize = 12.sp)
+                }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.streetPillBg)
+                        .clickable(onClick = onOpenLab)
+                        .padding(horizontal = 7.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🧪", fontSize = 12.sp)
+                }
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(palette.streetPillBg)
+                        .clickable(onClick = onCycleThemeMode)
+                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        when (themeMode) {
+                            HudThemeMode.AUTO -> "🌓"
+                            HudThemeMode.DAY -> "☀️"
+                            HudThemeMode.NIGHT -> "🌙"
+                        },
+                        fontSize = 12.sp
+                    )
                 }
                 CompactOrientationButton(
                     orientationState = orientationState,
@@ -1144,6 +1224,7 @@ private fun WatchTwinAndGatekeeperCard(
     isOverspeed: Boolean,
     hazardBannerText: String?,
     tripSummary: TripSummaryMetrics,
+    renderedWatchCard: RenderedWatchTextCard?,
     onCycleWatchColorMode: () -> Unit,
     onCycleWatchRotation: () -> Unit,
     onToggleLabBypass: (Boolean) -> Unit,
@@ -1179,27 +1260,41 @@ private fun WatchTwinAndGatekeeperCard(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text("🟢 $clockText GPS  •  ${watchDisplayRotation.degrees}°", color = Color(0xFF00E676), fontSize = 10.sp, style = TextStyle(fontFeatureSettings = "tnum"))
-                Text("$glyph ${activeManeuver.distanceText} ${activeManeuver.actionLabelVi}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("[${activeManeuver.streetName}]", color = Color(0xFFB0BEC5), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!hazardBannerText.isNullOrBlank()) {
-                    Text("🟥 $hazardBannerText", color = Color(0xFFFF5252), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (renderedWatchCard != null) {
+                    Text(renderedWatchCard.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    renderedWatchCard.bodyLines.forEach { line ->
+                        Text(
+                            text = line,
+                            color = if (line.contains("🟥") || line.contains("QUÁ TỐC ĐỘ")) Color(0xFFFF8A80) else Color(0xFFE2E8F0),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                    }
+                } else {
+                    Text("$glyph ${activeManeuver.distanceText} ${activeManeuver.actionLabelVi}", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("[${activeManeuver.streetName}]", color = Color(0xFFB0BEC5), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!hazardBannerText.isNullOrBlank()) {
+                        Text("🟥 $hazardBannerText", color = Color(0xFFFF5252), fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        text = if (watchMapColorMode == WatchMapColorMode.MONO_TACTICAL_ASCII) {
+                            "===> [L:$effectiveLimitKmh] [$speedKmh km/h]"
+                        } else {
+                            "🟨🟦⬜ ⭕$effectiveLimitKmh ${if (isOverspeed) "🔴" else "🔵"}$speedKmh km/h"
+                        },
+                        color = if (isOverspeed) Color(0xFFFF5252) else Color.White,
+                        fontSize = 10.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = "🟢${tripSummary.remainingMinutesLabel} | ${tripSummary.remainingDistanceLabel} | ${tripSummary.etaClockText}",
+                        color = Color(0xFF00E676),
+                        fontSize = 10.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
                 }
-                Text(
-                    text = if (watchMapColorMode == WatchMapColorMode.MONO_TACTICAL_ASCII) {
-                        "===> [L:$effectiveLimitKmh] [$speedKmh km/h]"
-                    } else {
-                        "🟨🟦⬜ ⭕$effectiveLimitKmh ${if (isOverspeed) "🔴" else "🔵"}$speedKmh km/h"
-                    },
-                    color = if (isOverspeed) Color(0xFFFF5252) else Color.White,
-                    fontSize = 10.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-                Text(
-                    text = "🟢${tripSummary.remainingMinutesLabel} | ${tripSummary.remainingDistanceLabel} | ${tripSummary.etaClockText}",
-                    color = Color(0xFF00E676),
-                    fontSize = 10.sp,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1449,7 +1544,7 @@ private fun UniversalMediaCard(
     Surface(color = palette.overlayCardBg, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = "🎵 ${mediaState?.appLabel ?: "Universal Media"} (M4 MediaSession)",
+                text = "🎵 ${mediaState?.appLabel ?: "Universal Media"} • MediaSession",
                 color = palette.progressCyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -1495,10 +1590,13 @@ private fun CoolwalkNavRail(
     travelMode: TravelMode,
     isLabBypassEnabled: Boolean,
     orientationState: OrientationUiState,
+    doctorScoreBadge: String,
     onSelectTab: (CockpitViewTab) -> Unit,
     onCycleThemeMode: () -> Unit,
     onCycleTravelMode: () -> Unit,
     onToggleLabBypass: () -> Unit,
+    onOpenDoctor: () -> Unit,
+    onOpenLab: () -> Unit,
     onCycleOrientation: () -> Unit,
     onQuickLockOrientation: () -> Unit,
     onLongPressOrientation: () -> Unit,
@@ -1509,6 +1607,7 @@ private fun CoolwalkNavRail(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(vertical = 8.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
@@ -1521,6 +1620,8 @@ private fun CoolwalkNavRail(
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RailChipBtn("🩺$doctorScoreBadge", palette.streetPillBg, palette.etaAccentGreen, onOpenDoctor)
+                RailChipBtn("🧪 Lab", if (isLabBypassEnabled) palette.warningBannerBg else palette.streetPillBg, if (isLabBypassEnabled) Color.Black else Color.White, onOpenLab)
                 RailChipBtn(if (travelMode == TravelMode.TWO_WHEELER) "🛵 l" else travelMode.gmapsCode, palette.accentMoto, Color.Black, onCycleTravelMode)
                 RailChipBtn(
                     when (themeMode) {
@@ -1532,7 +1633,6 @@ private fun CoolwalkNavRail(
                     Color.White,
                     onCycleThemeMode
                 )
-                RailChipBtn("🧪", if (isLabBypassEnabled) palette.warningBannerBg else palette.streetPillBg, if (isLabBypassEnabled) Color.Black else Color.White, onToggleLabBypass)
                 CompactOrientationButton(
                     orientationState = orientationState,
                     onClick = onCycleOrientation,

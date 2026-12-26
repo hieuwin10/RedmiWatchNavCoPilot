@@ -1,46 +1,71 @@
 package com.redmiwatch.navcopilot
 
+import android.Manifest
+import android.app.role.RoleManager
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.Surface
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import com.redmiwatch.navcopilot.bridge.listener.NotificationListenerRebindWatchdog
 import com.redmiwatch.navcopilot.core.contract.RideStartReason
 import com.redmiwatch.navcopilot.core.contract.RideStopReason
+import com.redmiwatch.navcopilot.core.model.DispatchPriority
 import com.redmiwatch.navcopilot.core.model.GatekeeperState
 import com.redmiwatch.navcopilot.core.model.OrchestratorCommand
+import com.redmiwatch.navcopilot.core.model.RenderedWatchTextCard
+import com.redmiwatch.navcopilot.core.model.TravelMode
 import com.redmiwatch.navcopilot.core.model.TripSummaryMetrics
+import com.redmiwatch.navcopilot.core.model.WatchCardScenario
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
+import com.redmiwatch.navcopilot.core.model.WatchFontProfile
 import com.redmiwatch.navcopilot.core.model.WatchMapColorMode
+import com.redmiwatch.navcopilot.core.model.WazeDataApiStatus
 import com.redmiwatch.navcopilot.data.db.SavedPlaceEntity
 import com.redmiwatch.navcopilot.hud.cockpit.CoolwalkCockpitScreen
+import com.redmiwatch.navcopilot.hud.doctor.DoctorEnvironmentSnapshot
+import com.redmiwatch.navcopilot.hud.doctor.OemSettingsNavigator
+import com.redmiwatch.navcopilot.hud.doctor.PermissionDoctorEngine
+import com.redmiwatch.navcopilot.hud.doctor.PermissionDoctorScreen
 import com.redmiwatch.navcopilot.hud.model.ActiveManeuverUiModel
 import com.redmiwatch.navcopilot.hud.model.HudThemeMode
 import com.redmiwatch.navcopilot.hud.model.SavedPlaceUiItem
+import com.redmiwatch.navcopilot.hud.model.toGlyphAndViLabel
 import com.redmiwatch.navcopilot.hud.orientation.ActivityOrientationApplier
 import com.redmiwatch.navcopilot.hud.theme.GnaviCoolwalkTheme
+import com.redmiwatch.navcopilot.lab.bench.UsbBenchLabScreen
 import com.redmiwatch.navcopilot.map.engine.style.GnaviWazeMapStyleBuilder
 import com.redmiwatch.navcopilot.service.CoPilotOrchestratorService
 import com.redmiwatch.navcopilot.service.ForegroundServiceTypeResolver
 import kotlinx.coroutines.launch
+
+private enum class ActiveScreen { HUD, DOCTOR, LAB }
 
 class MainActivity : ComponentActivity() {
 
@@ -53,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     private val sharedDestinationState = mutableStateOf("")
     private val ambientPrefersNight = mutableStateOf(true)
+    private val doctorRefreshTick = mutableIntStateOf(0)
     private var lastLuxChangeTimeMs = 0L
 
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -95,6 +121,22 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val scope = rememberCoroutineScope()
+            var activeScreen by remember { mutableStateOf(ActiveScreen.HUD) }
+            var doctorStatusToast by remember { mutableStateOf<String?>(null) }
+
+            BackHandler(enabled = activeScreen != ActiveScreen.HUD) {
+                activeScreen = ActiveScreen.HUD
+            }
+
+            val permissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestMultiplePermissions()
+            ) { results ->
+                doctorRefreshTick.intValue++
+                app.gatekeeper.refreshBluetoothState()
+                val grantedCount = results.values.count { it }
+                doctorStatusToast = "Đã cấp $grantedCount/${results.size} quyền yêu cầu"
+            }
+
             val activeTab by app.orchestrationBus.activeCockpitTab.collectAsState()
             val watchColorMode by app.orchestrationBus.watchMapColorMode.collectAsState()
             val watchDisplayRotation by app.orchestrationBus.watchDisplayRotation.collectAsState()
@@ -111,13 +153,49 @@ class MainActivity : ComponentActivity() {
             val orientationState by app.orientationController.state.collectAsState()
             val speedTelemetry by app.speedometerEngine.telemetry.collectAsState()
 
+            val fusedUiState by app.dualNavFusionEngine.uiState.collectAsState()
+            val latestRenderedCard by app.watchOutputEventConsumer.latestRenderedCard.collectAsState()
+            val lastDispatchedCard by app.watchNotificationDispatcher.lastDispatchedCard.collectAsState()
+            val lastDispatchLatencyMs by app.watchNotificationDispatcher.lastDispatchLatencyMs.collectAsState()
+            val wazeApiStatus by app.wazeModDataApiClient.status.collectAsState()
+            val replayState by app.vietnamRouteReplayEngine.state.collectAsState()
+
             val savedPlaceEntities by app.database.savedPlaceDao().observeAll().collectAsState(initial = emptyList())
             val configuredSpeedLimitKmh by app.userSettingsDataStore.configuredSpeedLimitKmh.collectAsState(initial = 50)
             val preferredTravelMode by app.userSettingsDataStore.preferredTravelMode.collectAsState(
-                initial = com.redmiwatch.navcopilot.core.model.TravelMode.TWO_WHEELER
+                initial = TravelMode.TWO_WHEELER
             )
             val hudThemePref by app.userSettingsDataStore.hudThemePreference.collectAsState(initial = "NIGHT")
             val autoPipCoexistence by app.userSettingsDataStore.autoPipCoexistence.collectAsState(initial = true)
+            val watchFontProfile by app.userSettingsDataStore.watchFontProfile.collectAsState(initial = WatchFontProfile())
+            val radarSourcePref by app.userSettingsDataStore.radarSourcePreference.collectAsState(
+                initial = com.redmiwatch.navcopilot.core.model.RadarSourcePreference.AUTO
+            )
+            val wazeHeadlessLeaseEnabled by app.userSettingsDataStore.wazeHeadlessLeaseEnabled.collectAsState(initial = false)
+            val preferWazeBothNav by app.userSettingsDataStore.preferWazeWhenBothNavigating.collectAsState(initial = false)
+            val manualSpeedoWhenIdle by app.userSettingsDataStore.manualSpeedoWhenIdle.collectAsState(initial = false)
+            val miFitnessConfirmed by app.userSettingsDataStore.miFitnessConfirmed.collectAsState(initial = false)
+            val oemAutostartConfirmed by app.userSettingsDataStore.oemAutostartConfirmed.collectAsState(initial = false)
+
+            val refreshKey = doctorRefreshTick.intValue
+            val doctorEnv = remember(
+                refreshKey,
+                isWatchConnected,
+                miFitnessConfirmed,
+                oemAutostartConfirmed,
+                wazeApiStatus
+            ) {
+                buildDoctorEnvironment(
+                    isWatchConnected = isWatchConnected,
+                    isMiFitnessConfirmed = miFitnessConfirmed,
+                    isOemAutostartConfirmed = oemAutostartConfirmed,
+                    wazeApiStatus = wazeApiStatus
+                )
+            }
+            val doctorReport = remember(doctorEnv) { PermissionDoctorEngine.evaluate(doctorEnv) }
+            val diagnosticJson = remember(doctorEnv, doctorReport) {
+                PermissionDoctorEngine.exportAnonymizedJson(doctorEnv, doctorReport)
+            }
 
             val themeMode = HudThemeMode.fromNameOrDefault(hudThemePref)
             val isNightAmoled = when (themeMode) {
@@ -165,6 +243,35 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            val liveManeuver = remember(fusedUiState.currentNav) {
+                val nav = fusedUiState.currentNav ?: return@remember defaultManeuver
+                val (_, labelVi) = nav.maneuver.toGlyphAndViLabel()
+                val distText = nav.distanceDisplay?.takeIf { it.isNotBlank() }
+                    ?: nav.distanceMeters?.let { m -> if (m >= 1000) "%.1f km".format(m / 1000f) else "$m m" }
+                    ?: "--"
+                val lanes = nav.laneGuidance.map { hint ->
+                    hint.allowedDirections.firstOrNull()?.toGlyphAndViLabel()?.first ?: "⬆️"
+                }.ifEmpty { listOf("↖", "⬆️", "↗") }
+                ActiveManeuverUiModel(
+                    maneuverType = nav.maneuver,
+                    distanceText = distText,
+                    actionLabelVi = labelVi,
+                    streetName = nav.streetName.ifBlank { fusedUiState.currentStreet.ifBlank { "Đang dẫn đường" } },
+                    laneHints = lanes
+                )
+            }
+
+            val liveHazardBannerText = remember(fusedUiState.activeHazard, fusedUiState.activeAlerts) {
+                val hz = fusedUiState.activeHazard ?: fusedUiState.activeAlerts.firstOrNull()
+                if (hz != null) {
+                    val limitPart = hz.speedLimitKmh?.let { " $it" }.orEmpty()
+                    val distPart = hz.distanceMeters?.let { " • $it m" }.orEmpty()
+                    "${hz.emoji} ${hz.shortTitleVi}$limitPart$distPart"
+                } else {
+                    "📸 Cam phạt nguội 50 • 300 m (Chờ radar Waze/WYN)"
+                }
+            }
+
             LaunchedEffect(speedTelemetry?.speedKmh) {
                 speedTelemetry?.speedKmh?.let { kmh ->
                     app.orientationController.onSpeedUpdate(kmh, this@MainActivity)
@@ -184,164 +291,378 @@ class MainActivity : ComponentActivity() {
             }
 
             GnaviCoolwalkTheme(darkTheme = isNightAmoled) {
-                CoolwalkCockpitScreen(
-                    activeTab = activeTab,
-                    themeMode = themeMode,
-                    isNightAmoled = isNightAmoled,
-                    gatekeeperState = gatekeeperState,
-                    isWatchConnected = isWatchConnected,
-                    connectedWatch = connectedWatch,
-                    isLabBypassEnabled = isLabBypassEnabled,
-                    isOrchestratorRunning = isOrchestratorRunning,
-                    activeFgsMaskDescription = ForegroundServiceTypeResolver.describeMask(activeFgsMask),
-                    watchMapColorMode = watchColorMode,
-                    watchDisplayRotation = watchDisplayRotation,
-                    orientationState = orientationState,
-                    speedTelemetry = speedTelemetry,
-                    configuredSpeedLimitKmh = configuredSpeedLimitKmh,
-                    activeManeuver = defaultManeuver,
-                    tripSummary = defaultTripSummary,
-                    hazardBannerText = "📸 Cam phạt nguội 50 • 300 m (Waze Mod Demo)",
-                    routePoints = demoRoute,
-                    hazardPins = demoHazards,
-                    savedPlaces = savedPlaces,
-                    destinationInput = destinationInput,
-                    preferredTravelMode = preferredTravelMode,
-                    autoPipCoexistence = autoPipCoexistence,
-                    externalMediaState = externalMediaState,
-                    routingStatusMessage = routingStatusMessage,
-                    onSelectTab = { tab ->
-                        app.orchestrationBus.dispatch(OrchestratorCommand.SwitchCockpitTab(tab))
-                    },
-                    onCycleThemeMode = {
-                        val next = themeMode.nextCycle()
-                        scope.launch { app.userSettingsDataStore.setHudThemePreference(next.name) }
-                    },
-                    onToggleLabBypass = { enabled ->
-                        app.gatekeeper.setLabBypassEnabled(enabled)
-                    },
-                    onStartRide = {
-                        val reason = if (isWatchConnected) {
-                            RideStartReason.ZERO_API_HUD_LAUNCH
-                        } else {
-                            RideStartReason.USB_BENCH_LAB_SIMULATION
-                        }
-                        app.gatekeeper.requestStartRide(reason = reason, allowLabBypass = isLabBypassEnabled)
-                    },
-                    onSimulateArrival = {
-                        app.gatekeeper.stopRideImmediately(RideStopReason.DESTINATION_ARRIVED)
-                    },
-                    onStopRide = {
-                        app.gatekeeper.stopRideImmediately(RideStopReason.USER_MANUAL_STOP)
-                    },
-                    onRefreshBluetooth = {
-                        app.gatekeeper.refreshBluetoothState()
-                    },
-                    onCycleWatchColorMode = {
-                        val modes = WatchMapColorMode.entries
-                        val next = modes[(modes.indexOf(watchColorMode) + 1) % modes.size]
-                        app.orchestrationBus.setWatchMapColorMode(next)
-                        scope.launch { app.userSettingsDataStore.setWatchMapColorMode(next) }
-                    },
-                    onCycleWatchRotation = {
-                        val rots = WatchDisplayRotation.entries
-                        val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
-                        app.orchestrationBus.setWatchDisplayRotation(next)
-                        scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(next) }
-                    },
-                    onCycleOrientation = {
-                        scope.launch { app.orientationController.cycleNext(this@MainActivity) }
-                    },
-                    onQuickLockOrientation = {
-                        app.orientationController.quickLockCurrentAngle(this@MainActivity)
-                    },
-                    onSelectOrientationMode = { mode ->
-                        scope.launch { app.orientationController.setMode(mode, this@MainActivity) }
-                    },
-                    onToggleForceSensor = { enabled ->
-                        scope.launch {
-                            app.orientationController.setForceSensorWhenHudActive(
-                                enabled = enabled,
-                                applier = ActivityOrientationApplier(this@MainActivity)
-                            )
-                        }
-                    },
-                    onSetAutoLockSpeed = { speed ->
-                        scope.launch {
-                            app.orientationController.setAutoLockAboveSpeedKmh(
-                                speedKmh = speed,
-                                applier = ActivityOrientationApplier(this@MainActivity)
-                            )
-                        }
-                    },
-                    onSetSpeedLimitPreset = { limit ->
-                        scope.launch { app.userSettingsDataStore.setConfiguredSpeedLimitKmh(limit) }
-                    },
-                    onSimulateSpeedSpike = { kmh ->
-                        app.speedometerEngine.injectSimulatedSpeedKmh(speedKmh = kmh)
-                    },
-                    onDestinationInputChanged = { destinationInput = it },
-                    onSelectTravelMode = { mode ->
-                        scope.launch { app.userSettingsDataStore.setPreferredTravelMode(mode) }
-                    },
-                    onToggleAutoPip = { enabled ->
-                        scope.launch { app.userSettingsDataStore.setAutoPipCoexistence(enabled) }
-                    },
-                    onLaunchGoogleMapsNav = { rawQuery, mode ->
-                        if (rawQuery.isBlank()) {
-                            routingStatusMessage = "Nhập địa chỉ, tọa độ hoặc link maps.app.goo.gl trước"
-                        } else {
-                            scope.launch {
-                                val res = app.zeroApiRoutingEngine.startZeroApiNavigation(
-                                    rawDestinationInput = rawQuery,
-                                    mode = mode,
-                                    autoReturnToHudWithPip = autoPipCoexistence,
-                                    targetCoordinatesTracker = { lat, lng ->
-                                        app.speedometerEngine.setTargetDestination(lat, lng)
+                when (activeScreen) {
+                    ActiveScreen.HUD -> {
+                        CoolwalkCockpitScreen(
+                            activeTab = activeTab,
+                            themeMode = themeMode,
+                            isNightAmoled = isNightAmoled,
+                            gatekeeperState = gatekeeperState,
+                            isWatchConnected = isWatchConnected,
+                            connectedWatch = connectedWatch,
+                            isLabBypassEnabled = isLabBypassEnabled,
+                            isOrchestratorRunning = isOrchestratorRunning,
+                            activeFgsMaskDescription = ForegroundServiceTypeResolver.describeMask(activeFgsMask),
+                            watchMapColorMode = watchColorMode,
+                            watchDisplayRotation = watchDisplayRotation,
+                            orientationState = orientationState,
+                            speedTelemetry = speedTelemetry,
+                            configuredSpeedLimitKmh = fusedUiState.effectiveLimitKmh.takeIf { it > 0 } ?: configuredSpeedLimitKmh,
+                            activeManeuver = liveManeuver,
+                            tripSummary = fusedUiState.tripSummary ?: defaultTripSummary,
+                            hazardBannerText = liveHazardBannerText,
+                            routePoints = demoRoute,
+                            hazardPins = demoHazards,
+                            savedPlaces = savedPlaces,
+                            destinationInput = destinationInput,
+                            preferredTravelMode = preferredTravelMode,
+                            autoPipCoexistence = autoPipCoexistence,
+                            externalMediaState = externalMediaState,
+                            routingStatusMessage = routingStatusMessage,
+                            sourceMode = fusedUiState.sourceMode,
+                            averageSpeedZone = fusedUiState.averageSpeedZone,
+                            renderedWatchCard = latestRenderedCard ?: lastDispatchedCard,
+                            doctorScoreBadge = "🩺 ${doctorReport.passedCount}/${doctorReport.totalApplicableCount}",
+                            onOpenDoctor = {
+                                doctorRefreshTick.intValue++
+                                app.wazeModDataApiClient.refreshAvailability()
+                                activeScreen = ActiveScreen.DOCTOR
+                            },
+                            onOpenLab = { activeScreen = ActiveScreen.LAB },
+                            onSelectTab = { tab ->
+                                app.orchestrationBus.dispatch(OrchestratorCommand.SwitchCockpitTab(tab))
+                            },
+                            onCycleThemeMode = {
+                                val next = themeMode.nextCycle()
+                                scope.launch { app.userSettingsDataStore.setHudThemePreference(next.name) }
+                            },
+                            onToggleLabBypass = { enabled ->
+                                app.gatekeeper.setLabBypassEnabled(enabled)
+                            },
+                            onStartRide = {
+                                val reason = if (isWatchConnected) {
+                                    RideStartReason.ZERO_API_HUD_LAUNCH
+                                } else {
+                                    RideStartReason.USB_BENCH_LAB_SIMULATION
+                                }
+                                app.gatekeeper.requestStartRide(reason = reason, allowLabBypass = isLabBypassEnabled)
+                            },
+                            onSimulateArrival = {
+                                app.gatekeeper.stopRideImmediately(RideStopReason.DESTINATION_ARRIVED)
+                            },
+                            onStopRide = {
+                                app.gatekeeper.stopRideImmediately(RideStopReason.USER_MANUAL_STOP)
+                            },
+                            onRefreshBluetooth = {
+                                app.gatekeeper.refreshBluetoothState()
+                            },
+                            onCycleWatchColorMode = {
+                                val modes = WatchMapColorMode.entries
+                                val next = modes[(modes.indexOf(watchColorMode) + 1) % modes.size]
+                                app.orchestrationBus.setWatchMapColorMode(next)
+                                scope.launch { app.userSettingsDataStore.setWatchMapColorMode(next) }
+                            },
+                            onCycleWatchRotation = {
+                                val rots = WatchDisplayRotation.entries
+                                val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
+                                app.orchestrationBus.setWatchDisplayRotation(next)
+                                scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(next) }
+                            },
+                            onCycleOrientation = {
+                                scope.launch { app.orientationController.cycleNext(this@MainActivity) }
+                            },
+                            onQuickLockOrientation = {
+                                app.orientationController.quickLockCurrentAngle(this@MainActivity)
+                            },
+                            onSelectOrientationMode = { mode ->
+                                scope.launch { app.orientationController.setMode(mode, this@MainActivity) }
+                            },
+                            onToggleForceSensor = { enabled ->
+                                scope.launch {
+                                    app.orientationController.setForceSensorWhenHudActive(
+                                        enabled = enabled,
+                                        applier = ActivityOrientationApplier(this@MainActivity)
+                                    )
+                                }
+                            },
+                            onSetAutoLockSpeed = { speed ->
+                                scope.launch {
+                                    app.orientationController.setAutoLockAboveSpeedKmh(
+                                        speedKmh = speed,
+                                        applier = ActivityOrientationApplier(this@MainActivity)
+                                    )
+                                }
+                            },
+                            onSetSpeedLimitPreset = { limit ->
+                                scope.launch { app.userSettingsDataStore.setConfiguredSpeedLimitKmh(limit) }
+                            },
+                            onSimulateSpeedSpike = { kmh ->
+                                app.speedometerEngine.injectSimulatedSpeedKmh(speedKmh = kmh)
+                            },
+                            onDestinationInputChanged = { destinationInput = it },
+                            onSelectTravelMode = { mode ->
+                                scope.launch { app.userSettingsDataStore.setPreferredTravelMode(mode) }
+                            },
+                            onToggleAutoPip = { enabled ->
+                                scope.launch { app.userSettingsDataStore.setAutoPipCoexistence(enabled) }
+                            },
+                            onLaunchGoogleMapsNav = { rawQuery, mode ->
+                                if (rawQuery.isBlank()) {
+                                    routingStatusMessage = "Nhập địa chỉ, tọa độ hoặc link maps.app.goo.gl trước"
+                                } else {
+                                    scope.launch {
+                                        val res = app.zeroApiRoutingEngine.startZeroApiNavigation(
+                                            rawDestinationInput = rawQuery,
+                                            mode = mode,
+                                            autoReturnToHudWithPip = autoPipCoexistence,
+                                            targetCoordinatesTracker = { lat, lng ->
+                                                app.speedometerEngine.setTargetDestination(lat, lng)
+                                            }
+                                        )
+                                        routingStatusMessage = res.fold(
+                                            onSuccess = { uri -> "Đã mở Google Maps: $uri" },
+                                            onFailure = { err -> "Lỗi mở Maps: ${err.message}" }
+                                        )
                                     }
-                                )
-                                routingStatusMessage = res.fold(
-                                    onSuccess = { uri -> "Đã mở Google Maps: $uri" },
-                                    onFailure = { err -> "Lỗi mở Maps: ${err.message}" }
-                                )
+                                }
+                            },
+                            onLaunchWazeHandoff = { rawQuery ->
+                                if (rawQuery.isBlank()) {
+                                    routingStatusMessage = "Nhập địa chỉ để chuyển sang Waze"
+                                } else {
+                                    scope.launch {
+                                        val res = app.zeroApiRoutingEngine.handoffToWazeOrMod(rawQuery)
+                                        routingStatusMessage = res.fold(
+                                            onSuccess = { uri -> "Đã chuyển sang Waze: $uri" },
+                                            onFailure = { err -> "Chưa cài Waze: ${err.message}" }
+                                        )
+                                    }
+                                }
+                            },
+                            onAddSavedPlace = { title, emoji, address, mode ->
+                                scope.launch {
+                                    app.database.savedPlaceDao().upsert(
+                                        SavedPlaceEntity(
+                                            title = title,
+                                            iconEmoji = emoji,
+                                            rawQueryOrAddress = address,
+                                            latitude = null,
+                                            longitude = null,
+                                            preferredMode = mode
+                                        )
+                                    )
+                                    routingStatusMessage = "Đã lưu địa điểm: $emoji $title"
+                                }
+                            },
+                            onDeleteSavedPlace = { id ->
+                                scope.launch { app.database.savedPlaceDao().deleteById(id) }
+                            },
+                            onMediaAction = { action ->
+                                app.orchestrationBus.dispatch(OrchestratorCommand.MediaTransport(action))
                             }
-                        }
-                    },
-                    onLaunchWazeHandoff = { rawQuery ->
-                        if (rawQuery.isBlank()) {
-                            routingStatusMessage = "Nhập địa chỉ để chuyển sang Waze"
-                        } else {
-                            scope.launch {
-                                val res = app.zeroApiRoutingEngine.handoffToWazeOrMod(rawQuery)
-                                routingStatusMessage = res.fold(
-                                    onSuccess = { uri -> "Đã chuyển sang Waze: $uri" },
-                                    onFailure = { err -> "Chưa cài Waze: ${err.message}" }
-                                )
-                            }
-                        }
-                    },
-                    onAddSavedPlace = { title, emoji, address, mode ->
-                        scope.launch {
-                            app.database.savedPlaceDao().upsert(
-                                SavedPlaceEntity(
-                                    title = title,
-                                    iconEmoji = emoji,
-                                    rawQueryOrAddress = address,
-                                    latitude = null,
-                                    longitude = null,
-                                    preferredMode = mode
-                                )
-                            )
-                            routingStatusMessage = "Đã lưu địa điểm: $emoji $title"
-                        }
-                    },
-                    onDeleteSavedPlace = { id ->
-                        scope.launch { app.database.savedPlaceDao().deleteById(id) }
-                    },
-                    onMediaAction = { action ->
-                        app.orchestrationBus.dispatch(OrchestratorCommand.MediaTransport(action))
+                        )
                     }
-                )
+
+                    ActiveScreen.DOCTOR -> {
+                        PermissionDoctorScreen(
+                            report = doctorReport,
+                            diagnosticJson = diagnosticJson,
+                            radarPreference = radarSourcePref,
+                            wazeHeadlessLeaseEnabled = wazeHeadlessLeaseEnabled,
+                            preferWazeWhenBothNavigating = preferWazeBothNav,
+                            manualSpeedoWhenIdle = manualSpeedoWhenIdle,
+                            statusToast = doctorStatusToast,
+                            onBack = { activeScreen = ActiveScreen.HUD },
+                            onRefreshChecks = {
+                                doctorRefreshTick.intValue++
+                                app.gatekeeper.refreshBluetoothState()
+                                app.wazeModDataApiClient.connectBestAvailable()
+                                NotificationListenerRebindWatchdog.ensureBoundIfPermitted(this@MainActivity)
+                                doctorStatusToast = "Đã quét lại trạng thái quyền & Waze Data API"
+                            },
+                            onFireChromaTestCard = {
+                                scope.launch {
+                                    val testCard = RenderedWatchTextCard(
+                                        title = "↱ 487m • Rẽ phải",
+                                        bodyLines = listOf(
+                                            "🛣️ [GM+WZ] Võ Văn Kiệt",
+                                            "🟥📸 CAM 50 • 300m",
+                                            "⬛🟥🟦🟦➡️",
+                                            "⬛🟨🟦⬛⬛",
+                                            "⬛⬛🔵⬛⬛",
+                                            "⭕50 🔵29km/h",
+                                            "🟢32ph │ 15km │ 16:22"
+                                        ),
+                                        scenario = WatchCardScenario.STANDARD_MANEUVER,
+                                        priority = DispatchPriority.PREEMPT_IMMEDIATE
+                                    )
+                                    val ok = app.watchNotificationDispatcher.dispatchToWatch(
+                                        card = testCard,
+                                        shouldVibrate = true,
+                                        isSilentRestore = false
+                                    )
+                                    doctorStatusToast = if (ok) {
+                                        "Đã đẩy thẻ Chroma test sang Mi Fitness (${app.watchNotificationDispatcher.lastDispatchLatencyMs.value}ms)"
+                                    } else {
+                                        "Chưa đẩy được: hãy bật Lab Bypass hoặc kết nối đồng hồ & cấp POST_NOTIFICATIONS"
+                                    }
+                                }
+                            },
+                            onItemPrimaryAction = { id ->
+                                when (id) {
+                                    PermissionDoctorEngine.CHECK_BT -> {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                            ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.BLUETOOTH_CONNECT)
+                                            != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            permissionLauncher.launch(arrayOf(Manifest.permission.BLUETOOTH_CONNECT))
+                                        } else {
+                                            OemSettingsNavigator.openBluetoothSettings(this@MainActivity)
+                                        }
+                                    }
+                                    PermissionDoctorEngine.CHECK_LOCATION -> {
+                                        if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION)
+                                            != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            permissionLauncher.launch(
+                                                arrayOf(
+                                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                                )
+                                            )
+                                        } else {
+                                            OemSettingsNavigator.openLocationSettings(this@MainActivity)
+                                        }
+                                    }
+                                    PermissionDoctorEngine.CHECK_NOTIF_AUDIO -> {
+                                        val req = buildList {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                add(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                            add(Manifest.permission.RECORD_AUDIO)
+                                        }.toTypedArray()
+                                        permissionLauncher.launch(req)
+                                    }
+                                    PermissionDoctorEngine.CHECK_NLS -> {
+                                        OemSettingsNavigator.openNotificationListenerSettings(this@MainActivity)
+                                    }
+                                    PermissionDoctorEngine.CHECK_MI_FITNESS -> {
+                                        OemSettingsNavigator.openMiFitnessApp(this@MainActivity)
+                                    }
+                                    PermissionDoctorEngine.CHECK_BATTERY -> {
+                                        OemSettingsNavigator.openIgnoreBatteryOptimizations(this@MainActivity)
+                                    }
+                                    PermissionDoctorEngine.CHECK_AUTOSTART -> {
+                                        OemSettingsNavigator.openOemAutostart(this@MainActivity)
+                                    }
+                                    PermissionDoctorEngine.CHECK_WAZE_API -> {
+                                        val consentPkg = wazeApiStatus.consentPackageNeeded
+                                        if (consentPkg != null) {
+                                            val launched = OemSettingsNavigator.openWazeModOrWynAccessConsent(
+                                                context = this@MainActivity,
+                                                targetPackage = consentPkg,
+                                                includeBackgroundSession = wazeHeadlessLeaseEnabled
+                                            )
+                                            doctorStatusToast = if (launched) {
+                                                "Đã mở xin quyền Data API cho $consentPkg"
+                                            } else {
+                                                "Không mở được màn cấp quyền của $consentPkg"
+                                            }
+                                        } else {
+                                            app.wazeModDataApiClient.connectBestAvailable()
+                                            doctorStatusToast = "Đã thử kết nối lại Waze Mod / WYN Data API"
+                                        }
+                                    }
+                                    PermissionDoctorEngine.CHECK_CALL_REDIRECT -> {
+                                        doctorStatusToast = "CallRedirection *999 sẽ được kích hoạt trong M5"
+                                    }
+                                }
+                            },
+                            onItemSecondaryAction = { id ->
+                                when (id) {
+                                    PermissionDoctorEngine.CHECK_NLS -> {
+                                        OemSettingsNavigator.openAppDetails(this@MainActivity)
+                                    }
+                                    PermissionDoctorEngine.CHECK_MI_FITNESS -> {
+                                        scope.launch {
+                                            app.userSettingsDataStore.setMiFitnessConfirmed(!miFitnessConfirmed)
+                                            doctorStatusToast = if (!miFitnessConfirmed) {
+                                                "Đã xác nhận Mi Fitness hiển thị thẻ"
+                                            } else {
+                                                "Đã đặt lại xác nhận Mi Fitness"
+                                            }
+                                        }
+                                    }
+                                    PermissionDoctorEngine.CHECK_AUTOSTART -> {
+                                        scope.launch {
+                                            app.userSettingsDataStore.setOemAutostartConfirmed(!oemAutostartConfirmed)
+                                            doctorStatusToast = if (!oemAutostartConfirmed) {
+                                                "Đã xác nhận bật Autostart OEM"
+                                            } else {
+                                                "Đã đặt lại xác nhận Autostart"
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onSelectRadarPreference = { pref ->
+                                scope.launch { app.userSettingsDataStore.setRadarSourcePreference(pref) }
+                                doctorStatusToast = "Nguồn radar: ${pref.labelVi}"
+                            },
+                            onToggleWazeHeadlessLease = { enabled ->
+                                scope.launch { app.userSettingsDataStore.setWazeHeadlessLeaseEnabled(enabled) }
+                            },
+                            onTogglePreferWazeBothNav = { enabled ->
+                                scope.launch { app.userSettingsDataStore.setPreferWazeWhenBothNavigating(enabled) }
+                            },
+                            onToggleManualSpeedo = { enabled ->
+                                scope.launch { app.userSettingsDataStore.setManualSpeedoWhenIdle(enabled) }
+                            }
+                        )
+                    }
+
+                    ActiveScreen.LAB -> {
+                        UsbBenchLabScreen(
+                            replayState = replayState,
+                            isLabBypassEnabled = isLabBypassEnabled,
+                            watchColorMode = watchColorMode,
+                            watchDisplayRotation = watchDisplayRotation,
+                            fontProfile = watchFontProfile,
+                            lastDispatchedCard = lastDispatchedCard ?: latestRenderedCard,
+                            lastLatencyMs = lastDispatchLatencyMs,
+                            onBack = { activeScreen = ActiveScreen.HUD },
+                            onToggleLabBypass = { enabled -> app.gatekeeper.setLabBypassEnabled(enabled) },
+                            onSelectScenario = { id -> app.vietnamRouteReplayEngine.selectScenario(id) },
+                            onSetSpeedMultiplier = { mult -> app.vietnamRouteReplayEngine.setSpeedMultiplier(mult) },
+                            onPlay = { app.vietnamRouteReplayEngine.play() },
+                            onPause = { app.vietnamRouteReplayEngine.pause() },
+                            onStepNext = { app.vietnamRouteReplayEngine.stepNext() },
+                            onReset = { app.vietnamRouteReplayEngine.reset() },
+                            onInjectEvent = { ev -> app.vietnamRouteReplayEngine.injectEvent(ev) },
+                            onFireQuickTestCard = {
+                                scope.launch { app.vietnamRouteReplayEngine.fireQuickTestCard() }
+                            },
+                            onFireGlyphCard = { idx ->
+                                scope.launch { app.vietnamRouteReplayEngine.fireGlyphCalibrationCard(idx) }
+                            },
+                            onSelectColorMode = { mode ->
+                                app.orchestrationBus.setWatchMapColorMode(mode)
+                                scope.launch { app.userSettingsDataStore.setWatchMapColorMode(mode) }
+                            },
+                            onCycleWatchRotation = {
+                                val rots = WatchDisplayRotation.entries
+                                val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
+                                app.orchestrationBus.setWatchDisplayRotation(next)
+                                scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(next) }
+                            },
+                            onUpdateFontProfile = { updated ->
+                                scope.launch { app.userSettingsDataStore.setWatchFontProfile(updated) }
+                            },
+                            onSetLogFilter = { tag -> app.vietnamRouteReplayEngine.setLogFilter(tag) },
+                            onClearLogs = { app.vietnamRouteReplayEngine.clearLogs() }
+                        )
+                    }
+                }
             }
         }
     }
@@ -361,6 +682,12 @@ class MainActivity : ComponentActivity() {
         app.orientationController.onSurfaceRotationChanged(currentSurfaceRotation())
     }
 
+    override fun onResume() {
+        super.onResume()
+        doctorRefreshTick.intValue++
+        NotificationListenerRebindWatchdog.ensureBoundIfPermitted(this)
+    }
+
     override fun onStop() {
         displayManager?.unregisterDisplayListener(displayListener)
         sensorManager?.unregisterListener(lightListener)
@@ -370,6 +697,81 @@ class MainActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         app.orientationController.onSurfaceRotationChanged(currentSurfaceRotation())
+    }
+
+    private fun buildDoctorEnvironment(
+        isWatchConnected: Boolean,
+        isMiFitnessConfirmed: Boolean,
+        isOemAutostartConfirmed: Boolean,
+        wazeApiStatus: WazeDataApiStatus
+    ): DoctorEnvironmentSnapshot {
+        val hasBtConnect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val hasBondedWatch = if (hasBtConnect) {
+            runCatching {
+                val bm = getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+                bm?.adapter?.bondedDevices?.any {
+                    val name = it.name.orEmpty().lowercase()
+                    name.contains("redmi watch") || name.contains("watch 5 lite") || name.contains("mi watch")
+                } == true
+            }.getOrDefault(false)
+        } else {
+            false
+        }
+        val hasFineLocation = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val isGpsEnabled = runCatching {
+            lm?.isProviderEnabled(LocationManager.GPS_PROVIDER) == true
+        }.getOrDefault(false)
+        val hasPostNotif = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val hasRecordAudio = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        val nlsEnabled = NotificationListenerRebindWatchdog.isPermissionGrantedInSettings(this)
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoringBatteryOpt = runCatching {
+            pm?.isIgnoringBatteryOptimizations(packageName) == true
+        }.getOrDefault(false)
+
+        var callRedirectAvailable = false
+        var callRedirectHeld = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            callRedirectAvailable = roleManager?.isRoleAvailable(RoleManager.ROLE_CALL_REDIRECTION) == true
+            callRedirectHeld = roleManager?.isRoleHeld(RoleManager.ROLE_CALL_REDIRECTION) == true
+        }
+
+        return DoctorEnvironmentSnapshot(
+            sdkInt = Build.VERSION.SDK_INT,
+            manufacturer = Build.MANUFACTURER.orEmpty(),
+            model = Build.MODEL.orEmpty(),
+            hasBtConnectPermission = hasBtConnect,
+            isWatchConnectedOrBonded = isWatchConnected || hasBondedWatch,
+            hasFineLocationPermission = hasFineLocation,
+            isGpsEnabled = isGpsEnabled,
+            hasPostNotificationsPermission = hasPostNotif,
+            hasRecordAudioPermission = hasRecordAudio,
+            isNotificationListenerEnabled = nlsEnabled,
+            isMiFitnessConfirmed = isMiFitnessConfirmed,
+            isIgnoringBatteryOptimizations = ignoringBatteryOpt,
+            isOemAutostartConfirmed = isOemAutostartConfirmed,
+            isCallRedirectionAvailable = callRedirectAvailable,
+            isCallRedirectionHeld = callRedirectHeld,
+            wazeApiStatus = wazeApiStatus
+        )
     }
 
     private fun extractIncomingDestination(intent: Intent?) {

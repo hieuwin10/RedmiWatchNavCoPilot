@@ -50,6 +50,9 @@
     <queries>
         <package android:name="com.google.android.apps.maps" />
         <package android:name="com.waze" />
+        <package android:name="com.chisadin.wazemod" />
+        <package android:name="com.chisadin.linhtinh" />
+        <package android:name="com.wynauto.wyn" />
         <package android:name="com.xiaomi.wearable" />
         <package android:name="com.mi.health" />
         <package android:name="com.google.android.apps.bard" />
@@ -65,6 +68,18 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="waze" />
+        </intent>
+        <intent>
+            <action android:name="com.wazemod.api.action.BIND" />
+        </intent>
+        <intent>
+            <action android:name="com.wazemod.api.action.REQUEST_ACCESS" />
+        </intent>
+        <intent>
+            <action android:name="com.wynauto.wyn.sharealerts.BIND" />
+        </intent>
+        <intent>
+            <action android:name="com.wynauto.wyn.sharealerts.REQUEST_ACCESS" />
         </intent>
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
