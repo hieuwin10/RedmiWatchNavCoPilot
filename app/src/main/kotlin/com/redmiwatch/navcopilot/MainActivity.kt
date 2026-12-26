@@ -436,6 +436,24 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val setWatchRotation: (WatchDisplayRotation) -> Unit = { rot ->
+                app.orchestrationBus.setWatchDisplayRotation(rot)
+                scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(rot) }
+            }
+
+            LaunchedEffect(watchColorMode, watchDisplayRotation, watchFontProfile) {
+                val baseSnap = app.watchOutputEventConsumer.latestSnapshot.value
+                    ?: if (latestRenderedCard != null) buildWatchSnapshotForRaster() else null
+                if (baseSnap != null) {
+                    app.watchOutputEventConsumer.previewSnapshot(
+                        baseSnap.copy(
+                            colorMode = watchColorMode,
+                            watchDisplayRotation = watchDisplayRotation
+                        )
+                    )
+                }
+            }
+
             LaunchedEffect(watchColorMode, watchDisplayRotation, isNightAmoled, fusedUiState.currentNav?.maneuverKey, speedTelemetry?.speedKmh) {
                 if (watchColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
                     renderLayer2Async(false)
@@ -580,9 +598,9 @@ class MainActivity : ComponentActivity() {
                             onCycleWatchRotation = {
                                 val rots = WatchDisplayRotation.entries
                                 val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
-                                app.orchestrationBus.setWatchDisplayRotation(next)
-                                scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(next) }
+                                setWatchRotation(next)
                             },
+                            onSelectWatchRotation = setWatchRotation,
                             onCycleOrientation = {
                                 scope.launch { app.orientationController.cycleNext(this@MainActivity) }
                             },
@@ -890,9 +908,9 @@ class MainActivity : ComponentActivity() {
                             onCycleWatchRotation = {
                                 val rots = WatchDisplayRotation.entries
                                 val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
-                                app.orchestrationBus.setWatchDisplayRotation(next)
-                                scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(next) }
+                                setWatchRotation(next)
                             },
+                            onSelectWatchRotation = setWatchRotation,
                             onUpdateFontProfile = { updated ->
                                 scope.launch { app.userSettingsDataStore.setWatchFontProfile(updated) }
                             },

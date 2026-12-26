@@ -3,8 +3,8 @@
 Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới.
 
 ## Trạng thái
-- Roadmap M0→M6 + UI Polish. **Hoàn tất: M0, M1, M2, M3, M4, M5, M6 & UI Polish** (`95/95` unit test, `:app:assembleDebug` OK — `app-debug.apk` 75 MB, `versionCode = 2`, `versionName = "1.0.0-m6"`).
-  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 5`, `fusion: 7`, `hud: 14`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 15` (0 failures, 0 errors, 0 skipped).
+- Roadmap M0→M6 + UI Polish. **Hoàn tất: M0, M1, M2, M3, M4, M5, M6 & UI Polish** (`97/97` unit test, `:app:assembleDebug` OK — `app-debug.apk` 76 MB, `versionCode = 2`, `versionName = "1.0.0-m6"`).
+  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 5`, `fusion: 7`, `hud: 15`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 16` (0 failures, 0 errors, 0 skipped).
 - Spec gốc: `docs/handoff/00..04-*.md`. Skill dự án (kiến trúc + kịch bản Waze/GMaps): `docs/handoff/SKILL.md`.
 - Script dựng môi trường (idempotent): `tools/env-setup.sh` (Android SDK 34/35/36, JDK 21, Gradle 8.8).
 
@@ -72,6 +72,7 @@ Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới
   - `HudDialogsAndCards.kt`: `UniversalMediaCard` (`DUCK 25%` + progress bar), `QuickDestinationAndPipCard`, `CoolwalkOrientationDialog` (grid 2 cột, nổi bật `180° USB ▲`), `SpeedLimitPresetDialog` (biển tròn VN), `AddSavedPlaceDialog` (tương phản rõ cả Day/Night + emoji chips).
 - **4 bố cục thích ứng (`CoolwalkCockpitScreen.kt`):** ưu tiên Phone Portrait (`0°`/`180° USB▲`, header gọn không tràn, Utility Strip 48dp, dock đáy kèm nút tròn `🎙️`), Tablet Portrait (2 cột phụ), Phone Landscape & Tablet Landscape (NavRail fix lỗi lặp emoji `🩺🩺`). Tab `↱ Turn` dùng vector 136dp + lane highlight; tab `☰ List` thêm lịch sử hành trình GNSS/`.GPX` từ Room.
 - **Permission Doctor & USB Lab:** progress bar sẵn sàng, tách nhóm Bắt buộc / Tùy chọn, chip gói Waze Mod/WYN, filter nhanh theo mục trong Lab, Canvas dBFS meter có vạch chia `-40/-20/-6 dB`, khung xem trước PNG `410×502` thật trong Lab mục 5.
+- **Xoay 4 hướng giao diện đồng hồ (`0° / 90° / 180° / 270°`):** `WatchRotationVisualSpec` (`RIGHT`/`TOP`/`LEFT`/`BOTTOM` crown edge + counter-rotate degrees), bố cục ngang `502×410` không đè chữ trong `GnaviWazeWatchRasterRenderer`, tự counter-rotate PNG + bố cục 2 cột ngang trong `RedmiWatchTwinFrame`, thanh chọn trực tiếp `[0° | 90° | 180° | 270°]` + chạm bezel để xoay, chế độ `Xem upright / Xem thô 410×502 (.bin)` trong Lab mục 5, và live re-render Layer 1 khi đổi góc xoay.
 
 ## Checklist kiểm thử thực địa (`adb` — `TC-01..TC-09`)
 - **TC-01 (Cài đặt):** `adb install -r -g app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n com.redmiwatch.navcopilot/.MainActivity`

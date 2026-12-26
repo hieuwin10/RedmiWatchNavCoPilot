@@ -148,36 +148,60 @@ class GnaviWazeWatchRasterRenderer {
         // Rider puck
         drawSoftCircle(pixels, layoutW, layoutH, anchorX.roundToInt(), anchorY.roundToInt(), 12, routeBlue)
 
+        val isLandscape = layoutW > layoutH
+
         // Zone 1: Top GPS Pill
-        fillRect(pixels, layoutW, layoutH, (layoutW * 0.30f).toInt(), 8, (layoutW * 0.70f).toInt(), 32, cardDark)
-        drawSoftCircle(pixels, layoutW, layoutH, (layoutW * 0.35f).toInt(), 20, 5, green)
+        val gpsTop = if (isLandscape) 6 else 8
+        val gpsBottom = if (isLandscape) 30 else 32
+        fillRect(pixels, layoutW, layoutH, (layoutW * 0.30f).toInt(), gpsTop, (layoutW * 0.70f).toInt(), gpsBottom, cardDark)
+        drawSoftCircle(pixels, layoutW, layoutH, (layoutW * 0.35f).toInt(), (gpsTop + gpsBottom) / 2, 5, green)
 
         // Zone 2: Dark maneuver card + inset street pill
-        val cardBottom = (layoutH * 0.29f).toInt()
-        fillRect(pixels, layoutW, layoutH, 14, 38, layoutW - 14, cardBottom, cardDark)
-        fillRect(pixels, layoutW, layoutH, 26, cardBottom - 36, layoutW - 26, cardBottom - 8, streetBg)
-
-        // Zone 2b: Waze hazard banner
-        if (snapshot.wazeHazard != null) {
-            fillRect(pixels, layoutW, layoutH, 26, cardBottom + 4, layoutW - 26, cardBottom + 38, hazardRed)
-        }
-
-        // Zone 4: Speed limit ring + speed bubble
         val limit = snapshot.speedLimitKmh ?: 50
         val speedBubbleColor = if (snapshot.currentSpeedKmh > limit) overspeedRed else routeBlue
-        val speedX = 52
-        val limitY = (layoutH * 0.58f).toInt()
-        drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 24, limitRed)
-        drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 18, 0xFFFFFFFF.toInt())
-        drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY + 58, 26, speedBubbleColor)
+        if (isLandscape) {
+            fillRect(pixels, layoutW, layoutH, 12, 34, layoutW - 96, 136, cardDark)
+            fillRect(pixels, layoutW, layoutH, 22, 98, layoutW - 106, 128, streetBg)
+            if (snapshot.wazeHazard != null) {
+                fillRect(pixels, layoutW, layoutH, 12, 140, layoutW - 96, 174, hazardRed)
+            }
+            // Zone 4: Speed limit ring + speed bubble on right column
+            val speedX = layoutW - 46
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 66, 24, limitRed)
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 66, 18, 0xFFFFFFFF.toInt())
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 132, 26, speedBubbleColor)
+            // Zone 5: Bottom 3-column summary + green->cyan progress bar
+            val sumTop = layoutH - 98
+            fillRect(pixels, layoutW, layoutH, 14, sumTop, layoutW - 14, layoutH - 46, cardDark)
+            val progEnd = 30 + ((layoutW - 60) * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
+            fillRect(pixels, layoutW, layoutH, 30, layoutH - 56, layoutW - 30, layoutH - 50, 0xFF334155.toInt())
+            fillRect(pixels, layoutW, layoutH, 30, layoutH - 56, (progEnd + 30) / 2, layoutH - 50, green)
+            fillRect(pixels, layoutW, layoutH, (progEnd + 30) / 2, layoutH - 56, progEnd, layoutH - 50, cyan)
+        } else {
+            val cardBottom = (layoutH * 0.29f).toInt()
+            fillRect(pixels, layoutW, layoutH, 14, 38, layoutW - 14, cardBottom, cardDark)
+            fillRect(pixels, layoutW, layoutH, 26, cardBottom - 36, layoutW - 26, cardBottom - 8, streetBg)
 
-        // Zone 5: Bottom 3-column summary + green->cyan progress bar
-        val sumTop = layoutH - 108
-        fillRect(pixels, layoutW, layoutH, 14, sumTop, layoutW - 14, layoutH - 50, cardDark)
-        val progEnd = 30 + ((layoutW - 60) * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
-        fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, layoutW - 30, layoutH - 54, 0xFF334155.toInt())
-        fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, (progEnd + 30) / 2, layoutH - 54, green)
-        fillRect(pixels, layoutW, layoutH, (progEnd + 30) / 2, layoutH - 60, progEnd, layoutH - 54, cyan)
+            // Zone 2b: Waze hazard banner
+            if (snapshot.wazeHazard != null) {
+                fillRect(pixels, layoutW, layoutH, 26, cardBottom + 4, layoutW - 26, cardBottom + 38, hazardRed)
+            }
+
+            // Zone 4: Speed limit ring + speed bubble
+            val speedX = 52
+            val limitY = (layoutH * 0.58f).toInt()
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 24, limitRed)
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 18, 0xFFFFFFFF.toInt())
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY + 58, 26, speedBubbleColor)
+
+            // Zone 5: Bottom 3-column summary + green->cyan progress bar
+            val sumTop = layoutH - 108
+            fillRect(pixels, layoutW, layoutH, 14, sumTop, layoutW - 14, layoutH - 50, cardDark)
+            val progEnd = 30 + ((layoutW - 60) * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
+            fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, layoutW - 30, layoutH - 54, 0xFF334155.toInt())
+            fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, (progEnd + 30) / 2, layoutH - 54, green)
+            fillRect(pixels, layoutW, layoutH, (progEnd + 30) / 2, layoutH - 60, progEnd, layoutH - 54, cyan)
+        }
 
         // Zone 6: Bottom 3-mode switcher
         fillRect(pixels, layoutW, layoutH, (layoutW * 0.18f).toInt(), layoutH - 42, (layoutW * 0.82f).toInt(), layoutH - 6, cardDark)
@@ -295,77 +319,126 @@ class GnaviWazeWatchRasterRenderer {
         canvas.drawPath(chevron, fillPaint(Color.parseColor("#1A73E8")))
         canvas.drawPath(chevron, strokePaint(Color.WHITE, 3f))
 
+        val isLandscape = width > height
+
         // Recenter badge
         val recenterX = width - 44f
-        val recenterY = height * 0.48f
+        val recenterY = if (isLandscape) 216f else height * 0.48f
         canvas.drawCircle(recenterX, recenterY, 22f, fillPaint(Color.parseColor("#E01C1C20")))
         canvas.drawCircle(recenterX, recenterY, 9f, strokePaint(Color.WHITE, 3f))
         canvas.drawCircle(recenterX, recenterY, 3.5f, fillPaint(Color.parseColor("#38BDF8")))
 
         // Zone 1: Top GPS Status Pill
+        val gpsTop = if (isLandscape) 6f else 8f
+        val gpsBottom = if (isLandscape) 30f else 34f
         val gpsLeft = (width - 158f) / 2f
-        canvas.drawRoundRect(RectF(gpsLeft, 8f, gpsLeft + 158f, 34f), 14f, 14f, fillPaint(Color.parseColor("#CC121216")))
-        canvas.drawCircle(gpsLeft + 18f, 21f, 5f, fillPaint(Color.parseColor("#34A853")))
-        canvas.drawText("${snapshot.gpsTimeText}  GPS", gpsLeft + 30f, 26f, textPaint(Color.WHITE, 16f, true))
+        canvas.drawRoundRect(RectF(gpsLeft, gpsTop, gpsLeft + 158f, gpsBottom), 14f, 14f, fillPaint(Color.parseColor("#CC121216")))
+        canvas.drawCircle(gpsLeft + 18f, (gpsTop + gpsBottom) / 2f, 5f, fillPaint(Color.parseColor("#34A853")))
+        canvas.drawText("${snapshot.gpsTimeText}  GPS", gpsLeft + 30f, (gpsTop + gpsBottom) / 2f + 5f, textPaint(Color.WHITE, 16f, true))
 
-        // Zone 2: Dark translucent maneuver card
         val cardPaint = fillPaint(Color.parseColor("#E01C1C20"))
-        val cardBottom = (height * 0.295f).coerceAtMost(148f)
-        canvas.drawRoundRect(RectF(14f, 40f, width - 14f, cardBottom), 26f, 26f, cardPaint)
         val distStr = if (snapshot.distanceToTurnMeters >= 1000) {
             String.format(Locale.US, "%.1f km", snapshot.distanceToTurnMeters / 1000f)
         } else {
             "${snapshot.distanceToTurnMeters} m"
         }
-        canvas.drawText(maneuverGlyph(snapshot.maneuver), 34f, 88f, textPaint(Color.WHITE, 40f, true))
-        canvas.drawText(distStr, 96f, 76f, textPaint(Color.WHITE, 30f, true))
-        canvas.drawText(maneuverActionVi(snapshot.maneuver), 96f, 99f, textPaint(Color.parseColor("#CBD5E1"), 17f, false))
-
-        // Inset street pill
-        canvas.drawRoundRect(RectF(26f, cardBottom - 40f, width - 26f, cardBottom - 8f), 14f, 14f, fillPaint(Color.parseColor("#2A2B32")))
-        val streetPaint = textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER }
-        canvas.drawText(snapshot.primaryStreetName.take(24), width / 2f, cardBottom - 17f, streetPaint)
-
-        // Zone 2b: Slide-down Waze hazard pill
-        snapshot.wazeHazard?.let { hz ->
-            canvas.drawRoundRect(RectF(26f, cardBottom + 4f, width - 26f, cardBottom + 44f), 18f, 18f, fillPaint(Color.parseColor("#E6DC2626")))
-            val hzPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
-            val limStr = hz.speedLimitKmh?.let { " ${it}km/h" }.orEmpty()
-            canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", width / 2f, cardBottom + 30f, hzPaint)
-        }
-
-        // Zone 4: Speed stack
         val limit = snapshot.speedLimitKmh ?: 50
         val isOverspeed = snapshot.currentSpeedKmh > limit
-        val limitY = height * 0.58f
-        canvas.drawCircle(52f, limitY, 26f, fillPaint(Color.WHITE))
-        canvas.drawCircle(52f, limitY, 24f, strokePaint(Color.parseColor("#E53935"), 5f))
-        canvas.drawText("$limit", 52f, limitY + 9f, textPaint(Color.BLACK, 24f, true).apply { textAlign = Paint.Align.CENTER })
-
         val speedFill = if (isOverspeed) Color.parseColor("#FF1744") else Color.parseColor("#1A73E8")
-        canvas.drawCircle(52f, limitY + 60f, 28f, fillPaint(speedFill))
-        canvas.drawCircle(52f, limitY + 60f, 28f, strokePaint(Color.WHITE, 2.5f))
-        canvas.drawText("${snapshot.currentSpeedKmh}", 52f, limitY + 61f, textPaint(Color.WHITE, 24f, true).apply { textAlign = Paint.Align.CENTER })
-        canvas.drawText("km/h", 52f, limitY + 78f, textPaint(Color.parseColor("#E2E8F0"), 12f, false).apply { textAlign = Paint.Align.CENTER })
+
+        val sumTop: Float
+        val sumBottom: Float
+        if (isLandscape) {
+            // Zone 2: Left-weighted maneuver card (502x410) strictly above street pill and hazard banner
+            val cardRight = width - 96f
+            canvas.drawRoundRect(RectF(12f, 34f, cardRight, 136f), 22f, 22f, cardPaint)
+            canvas.drawText(maneuverGlyph(snapshot.maneuver), 26f, 76f, textPaint(Color.WHITE, 36f, true))
+            canvas.drawText(distStr, 78f, 68f, textPaint(Color.WHITE, 28f, true))
+            canvas.drawText(maneuverActionVi(snapshot.maneuver), 78f, 89f, textPaint(Color.parseColor("#CBD5E1"), 16f, false))
+
+            // Inset street pill strictly below action label
+            canvas.drawRoundRect(RectF(22f, 98f, cardRight - 10f, 128f), 12f, 12f, fillPaint(Color.parseColor("#2A2B32")))
+            val streetPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText(snapshot.primaryStreetName.take(26), (22f + cardRight - 10f) / 2f, 119f, streetPaint)
+
+            // Zone 2b: Slide-down Waze hazard pill
+            snapshot.wazeHazard?.let { hz ->
+                canvas.drawRoundRect(RectF(12f, 140f, cardRight, 174f), 16f, 16f, fillPaint(Color.parseColor("#E6DC2626")))
+                val hzPaint = textPaint(Color.WHITE, 16f, true).apply { textAlign = Paint.Align.CENTER }
+                val limStr = hz.speedLimitKmh?.let { " ${it}km/h" }.orEmpty()
+                canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", (12f + cardRight) / 2f, 163f, hzPaint)
+            }
+
+            // Zone 4: Speed limit + speed bubble on dedicated right column (zero overlap with Zone 2 or Zone 5)
+            val speedX = width - 46f
+            canvas.drawCircle(speedX, 66f, 24f, fillPaint(Color.WHITE))
+            canvas.drawCircle(speedX, 66f, 22f, strokePaint(Color.parseColor("#E53935"), 5f))
+            canvas.drawText("$limit", speedX, 74f, textPaint(Color.BLACK, 22f, true).apply { textAlign = Paint.Align.CENTER })
+
+            canvas.drawCircle(speedX, 132f, 26f, fillPaint(speedFill))
+            canvas.drawCircle(speedX, 132f, 26f, strokePaint(Color.WHITE, 2.5f))
+            canvas.drawText("${snapshot.currentSpeedKmh}", speedX, 133f, textPaint(Color.WHITE, 22f, true).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText("km/h", speedX, 149f, textPaint(Color.parseColor("#E2E8F0"), 11f, false).apply { textAlign = Paint.Align.CENTER })
+
+            sumTop = height - 98f
+            sumBottom = height - 46f
+        } else {
+            // Zone 2: Portrait (410x502) dark translucent maneuver card
+            val cardBottom = (height * 0.295f).coerceAtMost(148f)
+            canvas.drawRoundRect(RectF(14f, 40f, width - 14f, cardBottom), 26f, 26f, cardPaint)
+            canvas.drawText(maneuverGlyph(snapshot.maneuver), 34f, 88f, textPaint(Color.WHITE, 40f, true))
+            canvas.drawText(distStr, 96f, 76f, textPaint(Color.WHITE, 30f, true))
+            canvas.drawText(maneuverActionVi(snapshot.maneuver), 96f, 99f, textPaint(Color.parseColor("#CBD5E1"), 17f, false))
+
+            // Inset street pill
+            canvas.drawRoundRect(RectF(26f, cardBottom - 40f, width - 26f, cardBottom - 8f), 14f, 14f, fillPaint(Color.parseColor("#2A2B32")))
+            val streetPaint = textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER }
+            canvas.drawText(snapshot.primaryStreetName.take(24), width / 2f, cardBottom - 17f, streetPaint)
+
+            // Zone 2b: Slide-down Waze hazard pill
+            snapshot.wazeHazard?.let { hz ->
+                canvas.drawRoundRect(RectF(26f, cardBottom + 4f, width - 26f, cardBottom + 44f), 18f, 18f, fillPaint(Color.parseColor("#E6DC2626")))
+                val hzPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
+                val limStr = hz.speedLimitKmh?.let { " ${it}km/h" }.orEmpty()
+                canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", width / 2f, cardBottom + 30f, hzPaint)
+            }
+
+            // Zone 4: Speed stack
+            val limitY = height * 0.58f
+            canvas.drawCircle(52f, limitY, 26f, fillPaint(Color.WHITE))
+            canvas.drawCircle(52f, limitY, 24f, strokePaint(Color.parseColor("#E53935"), 5f))
+            canvas.drawText("$limit", 52f, limitY + 9f, textPaint(Color.BLACK, 24f, true).apply { textAlign = Paint.Align.CENTER })
+
+            canvas.drawCircle(52f, limitY + 60f, 28f, fillPaint(speedFill))
+            canvas.drawCircle(52f, limitY + 60f, 28f, strokePaint(Color.WHITE, 2.5f))
+            canvas.drawText("${snapshot.currentSpeedKmh}", 52f, limitY + 61f, textPaint(Color.WHITE, 24f, true).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText("km/h", 52f, limitY + 78f, textPaint(Color.parseColor("#E2E8F0"), 12f, false).apply { textAlign = Paint.Align.CENTER })
+
+            sumTop = height - 110f
+            sumBottom = height - 50f
+        }
 
         // Zone 5: 3-col bottom summary card + progress gradient
-        val sumTop = height - 110f
-        canvas.drawRoundRect(RectF(14f, sumTop, width - 14f, height - 50f), 20f, 20f, cardPaint)
+        canvas.drawRoundRect(RectF(14f, sumTop, width - 14f, sumBottom), 20f, 20f, cardPaint)
         drawTripCol(canvas, width * 0.19f, sumTop, snapshot.remainingMinutesLabel, "Còn lại", Color.parseColor("#34A853"))
         drawTripCol(canvas, width * 0.50f, sumTop, snapshot.remainingDistanceLabel, "Quãng đường", Color.WHITE)
         drawTripCol(canvas, width * 0.81f, sumTop, snapshot.etaText, "Dự kiến", Color.WHITE)
 
-        canvas.drawRoundRect(RectF(30f, height - 60f, width - 30f, height - 54f), 3f, 3f, fillPaint(Color.parseColor("#334155")))
+        val progTop = sumBottom - 10f
+        val progBottom = sumBottom - 4f
+        canvas.drawRoundRect(RectF(30f, progTop, width - 30f, progBottom), 3f, 3f, fillPaint(Color.parseColor("#334155")))
         val maxBar = (width - 60f).coerceAtLeast(10f)
         val fillW = maxBar * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)
         val progPaint = fillPaint(Color.parseColor("#34A853")).apply {
             shader = LinearGradient(30f, 0f, 30f + fillW, 0f, Color.parseColor("#34A853"), Color.parseColor("#00E5FF"), Shader.TileMode.CLAMP)
         }
-        canvas.drawRoundRect(RectF(30f, height - 60f, 30f + fillW, height - 54f), 3f, 3f, progPaint)
+        canvas.drawRoundRect(RectF(30f, progTop, 30f + fillW, progBottom), 3f, 3f, progPaint)
 
         // Zone 6: Bottom 3-mode switcher
+        val barTop = height - 42f
+        val barBottom = height - 6f
         val barLeft = (width - 266f) / 2f
-        canvas.drawRoundRect(RectF(barLeft, height - 44f, barLeft + 266f, height - 6f), 19f, 19f, fillPaint(Color.parseColor("#E0141418")))
+        canvas.drawRoundRect(RectF(barLeft, barTop, barLeft + 266f, barBottom), 18f, 18f, fillPaint(Color.parseColor("#E0141418")))
         val activeIdx = when (snapshot.activeTab) {
             CockpitViewTab.MAP_GNAVI_WAZE -> 0
             CockpitViewTab.TURN_BY_TURN_FOCUS -> 1
@@ -375,9 +448,9 @@ class GnaviWazeWatchRasterRenderer {
         tabIcons.forEachIndexed { idx, icon ->
             val cx = barLeft + 46f + idx * 87f
             if (idx == activeIdx) {
-                canvas.drawRoundRect(RectF(cx - 34f, height - 40f, cx + 34f, height - 10f), 15f, 15f, fillPaint(Color.parseColor("#1A73E8")))
+                canvas.drawRoundRect(RectF(cx - 34f, barTop + 3f, cx + 34f, barBottom - 3f), 14f, 14f, fillPaint(Color.parseColor("#1A73E8")))
             }
-            canvas.drawText(icon, cx, height - 18f, textPaint(Color.WHITE, 21f, true).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText(icon, cx, barBottom - 11f, textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER })
         }
     }
 

@@ -1,8 +1,30 @@
 package com.redmiwatch.navcopilot.hud.cockpit
 
+import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
+
+/** Physical crown position on the rotated Redmi Watch 5 Lite bezel. */
+enum class WatchCrownEdge { RIGHT, TOP, LEFT, BOTTOM }
+
+/** Visual spec describing how to present a WatchDisplayRotation upright to the rider. */
+data class WatchRotationVisualSpec(
+    val degrees: Int,
+    val isLandscape: Boolean,
+    val aspectRatio: Float,
+    val crownEdge: WatchCrownEdge,
+    val counterRotatePreviewDegrees: Float,
+    val shortLabelVi: String,
+    val mountHintVi: String
+)
+
+fun resolveWatchRotationVisualSpec(rotation: WatchDisplayRotation): WatchRotationVisualSpec = when (rotation) {
+    WatchDisplayRotation.DEG_0 -> WatchRotationVisualSpec(0, false, 410f / 502f, WatchCrownEdge.RIGHT, 0f, "0° Dọc", "Núm phải • Tay trái chuẩn")
+    WatchDisplayRotation.DEG_90 -> WatchRotationVisualSpec(90, true, 502f / 410f, WatchCrownEdge.TOP, -90f, "90° Ngang", "Núm trên • Gắn ghi-đông ngang")
+    WatchDisplayRotation.DEG_180 -> WatchRotationVisualSpec(180, false, 410f / 502f, WatchCrownEdge.LEFT, -180f, "180° Ngược", "Núm trái • Tay phải / đảo ngược")
+    WatchDisplayRotation.DEG_270 -> WatchRotationVisualSpec(270, true, 502f / 410f, WatchCrownEdge.BOTTOM, -270f, "270° Ngang", "Núm dưới • Gắn ghi-đông ngang")
+}
 
 /** Adaptive Coolwalk layout breakpoints covering phones and tablets across 4-way rotation. */
 enum class CockpitLayoutClass {

@@ -84,4 +84,43 @@ class HudVisualHelpersTest {
             assertTrue("Empty Vietnamese label for $maneuver", labelVi.isNotBlank())
         }
     }
+
+    @Test
+    fun resolveWatchRotationVisualSpecMapsAll4AnglesAndCrownEdges() {
+        val d0 = com.redmiwatch.navcopilot.hud.cockpit.resolveWatchRotationVisualSpec(
+            com.redmiwatch.navcopilot.core.model.WatchDisplayRotation.DEG_0
+        )
+        assertEquals(0, d0.degrees)
+        assertEquals(false, d0.isLandscape)
+        assertEquals(410f / 502f, d0.aspectRatio, 0.001f)
+        assertEquals(com.redmiwatch.navcopilot.hud.cockpit.WatchCrownEdge.RIGHT, d0.crownEdge)
+        assertEquals(0f, d0.counterRotatePreviewDegrees, 0.001f)
+
+        val d90 = com.redmiwatch.navcopilot.hud.cockpit.resolveWatchRotationVisualSpec(
+            com.redmiwatch.navcopilot.core.model.WatchDisplayRotation.DEG_90
+        )
+        assertEquals(90, d90.degrees)
+        assertEquals(true, d90.isLandscape)
+        assertEquals(502f / 410f, d90.aspectRatio, 0.001f)
+        assertEquals(com.redmiwatch.navcopilot.hud.cockpit.WatchCrownEdge.TOP, d90.crownEdge)
+        assertEquals(-90f, d90.counterRotatePreviewDegrees, 0.001f)
+
+        val d180 = com.redmiwatch.navcopilot.hud.cockpit.resolveWatchRotationVisualSpec(
+            com.redmiwatch.navcopilot.core.model.WatchDisplayRotation.DEG_180
+        )
+        assertEquals(180, d180.degrees)
+        assertEquals(false, d180.isLandscape)
+        assertEquals(410f / 502f, d180.aspectRatio, 0.001f)
+        assertEquals(com.redmiwatch.navcopilot.hud.cockpit.WatchCrownEdge.LEFT, d180.crownEdge)
+        assertEquals(-180f, d180.counterRotatePreviewDegrees, 0.001f)
+
+        val d270 = com.redmiwatch.navcopilot.hud.cockpit.resolveWatchRotationVisualSpec(
+            com.redmiwatch.navcopilot.core.model.WatchDisplayRotation.DEG_270
+        )
+        assertEquals(270, d270.degrees)
+        assertEquals(true, d270.isLandscape)
+        assertEquals(502f / 410f, d270.aspectRatio, 0.001f)
+        assertEquals(com.redmiwatch.navcopilot.hud.cockpit.WatchCrownEdge.BOTTOM, d270.crownEdge)
+        assertEquals(-270f, d270.counterRotatePreviewDegrees, 0.001f)
+    }
 }

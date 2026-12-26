@@ -1,6 +1,8 @@
 package com.redmiwatch.navcopilot.lab.bench
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -124,7 +127,8 @@ fun UsbBenchLabScreen(
     onRenderLayer2AndExportBin: () -> Unit = {},
     onSyncHealthConnect: () -> Unit = {},
     onImportGpxFile: () -> Unit = {},
-    layer2PreviewPngBytes: ByteArray? = null
+    layer2PreviewPngBytes: ByteArray? = null,
+    onSelectWatchRotation: (WatchDisplayRotation) -> Unit = { onCycleWatchRotation() }
 ) {
     val clipboard = LocalClipboardManager.current
     val bg = Color(0xFF0A0D12)
@@ -135,13 +139,25 @@ fun UsbBenchLabScreen(
     val amber = Color(0xFFFFB300)
 
     var selectedFilter by remember { mutableStateOf(LabSectionFilter.ALL) }
+    var showRawPanel by remember { mutableStateOf(false) }
     val filteredLogs = replayState.logFilterTag?.let { tag ->
         replayState.logs.filter { it.tag == tag }
     } ?: replayState.logs
 
-    val decodedRaster = remember(layer2PreviewPngBytes) {
+    val decodedRaster = remember(layer2PreviewPngBytes, watchDisplayRotation, showRawPanel) {
         layer2PreviewPngBytes?.takeIf { it.isNotEmpty() }?.let { bytes ->
-            runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }.getOrNull()
+            runCatching {
+                val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@runCatching null
+                val result = if (!showRawPanel && watchDisplayRotation != WatchDisplayRotation.DEG_0) {
+                    val matrix = Matrix().apply { postRotate(-watchDisplayRotation.degrees.toFloat()) }
+                    Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                        if (it !== raw) raw.recycle()
+                    }
+                } else {
+                    raw
+                }
+                result.asImageBitmap()
+            }.getOrNull()
         }
     }
 
@@ -325,8 +341,28 @@ fun UsbBenchLabScreen(
                                 )
                             }
                         }
-                        OutlinedButton(onClick = onCycleWatchRotation, modifier = Modifier.heightIn(min = 42.dp)) {
-                            Text("${watchDisplayRotation.degrees}°", color = Color.White, fontSize = 11.sp)
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WatchDisplayRotation.entries.forEach { rot ->
+                            val selected = watchDisplayRotation == rot
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) green else pillBg)
+                                    .clickable { onSelectWatchRotation(rot) }
+                                    .padding(horizontal = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "⌚ ${rot.degrees}°",
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
@@ -528,9 +564,36 @@ fun UsbBenchLabScreen(
                         Text(summary, color = green, fontSize = 10.sp, style = TextStyle(fontFamily = FontFamily.Monospace))
                     }
 
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WatchDisplayRotation.entries.forEach { rot ->
+                            val selected = watchDisplayRotation == rot
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) green else pillBg)
+                                    .clickable { onSelectWatchRotation(rot) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "${rot.degrees}°",
+                                    color = if (selected) Color.Black else Color.White,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip("Xem upright (mắt đeo)", !showRawPanel) { showRawPanel = false }
+                        FilterChip("Xem thô 410×502 (.bin)", showRawPanel) { showRawPanel = true }
+                    }
+
                     if (decodedRaster != null) {
-                        val isLand = watchDisplayRotation.isLandscapeWatch
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val isLand = !showRawPanel && watchDisplayRotation.isLandscapeWatch
+                        val previewFrame: @Composable () -> Unit = {
                             Box(
                                 modifier = Modifier
                                     .widthIn(max = if (isLand) 260.dp else 196.dp)
@@ -539,17 +602,38 @@ fun UsbBenchLabScreen(
                                     .clip(RoundedCornerShape(24.dp))
                                     .background(Color(0xFF272C36))
                                     .border(1.5.dp, Color(0xFF475569), RoundedCornerShape(24.dp))
+                                    .clickable { onCycleWatchRotation() }
                                     .padding(6.dp)
                             ) {
                                 Image(
                                     bitmap = decodedRaster,
-                                    contentDescription = "Rendered 410x502 PNG preview",
+                                    contentDescription = "Rendered 410x502 PNG preview (${watchDisplayRotation.degrees}°)",
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(RoundedCornerShape(19.dp))
                                         .background(Color.Black)
                                 )
+                            }
+                        }
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            when {
+                                showRawPanel || watchDisplayRotation == WatchDisplayRotation.DEG_0 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    previewFrame()
+                                    Box(Modifier.padding(start = 1.dp).width(4.dp).height(34.dp).clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(Color(0xFF4B5563)))
+                                }
+                                watchDisplayRotation == WatchDisplayRotation.DEG_180 -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.padding(end = 1.dp).width(4.dp).height(34.dp).clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)).background(Color(0xFF4B5563)))
+                                    previewFrame()
+                                }
+                                watchDisplayRotation == WatchDisplayRotation.DEG_90 -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.padding(bottom = 1.dp).width(34.dp).height(4.dp).clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(Color(0xFF4B5563)))
+                                    previewFrame()
+                                }
+                                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    previewFrame()
+                                    Box(Modifier.padding(top = 1.dp).width(34.dp).height(4.dp).clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)).background(Color(0xFF4B5563)))
+                                }
                             }
                         }
                     }

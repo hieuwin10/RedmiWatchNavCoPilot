@@ -83,4 +83,12 @@ class Layer2RasterAndBin3652Test {
         corrupted[corrupted.lastIndex] = (corrupted.last().toInt() xor 0xFF).toByte()
         assertNull(Gen2WatchfaceBinPackager.parseAndVerifyHeader(corrupted))
     }
+
+    @Test
+    fun allFourWatchRotationsProduceDistinctRotatedBuffers() {
+        val hashes = WatchDisplayRotation.entries.map { rot ->
+            renderer.renderSoftwarePreviewRgba(sampleSnapshot(rot), isNightMode = false).pixels.contentHashCode()
+        }.toSet()
+        assertEquals("Expected 4 distinct rotated raster buffers", 4, hashes.size)
+    }
 }
