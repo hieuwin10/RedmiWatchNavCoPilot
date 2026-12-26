@@ -34,3 +34,9 @@ interface WatchConnectionGatekeeper {
     fun onWristVoiceFinished()
     fun stopRideImmediately(reason: RideStopReason)
 }
+
+/** Provider implemented by Application so :bridge and feature modules avoid depending on :app. */
+interface WatchConnectionGatekeeperProvider {
+    val gatekeeper: WatchConnectionGatekeeper
+}
+

@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">RedmiWatch Nav CoPilot</string>
+    <string name="notification_listener_label">RedmiWatch Nav Bridge (Maps/Waze/Gemini)</string>
 </resources>
