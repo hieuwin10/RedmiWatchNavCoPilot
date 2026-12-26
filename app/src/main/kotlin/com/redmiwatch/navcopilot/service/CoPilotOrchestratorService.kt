@@ -101,6 +101,18 @@ class CoPilotOrchestratorService : Service() {
             "CoPilotOrchestratorService active reason=$reason fgs=${ForegroundServiceTypeResolver.describeMask(resolvedMask)}"
         )
 
+        val hasLocationPermission = androidx.core.content.ContextCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                this,
+                android.Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (hasLocationPermission) {
+            app.speedometerEngine.startSpeedometer()
+        }
+
         if (!isObservingGatekeeper) {
             isObservingGatekeeper = true
             serviceScope.launch {
@@ -117,6 +129,7 @@ class CoPilotOrchestratorService : Service() {
     }
 
     override fun onDestroy() {
+        (applicationContext as? NavCoPilotApplication)?.speedometerEngine?.stopSpeedometerImmediate()
         serviceScope.cancel()
         _isRunning.value = false
         _activeFgsMask.value = 0
@@ -125,6 +138,7 @@ class CoPilotOrchestratorService : Service() {
     }
 
     private fun shutdownToZeroBattery() {
+        (applicationContext as? NavCoPilotApplication)?.speedometerEngine?.stopSpeedometerImmediate()
         stopForeground(STOP_FOREGROUND_REMOVE)
         _isRunning.value = false
         _activeFgsMask.value = 0
