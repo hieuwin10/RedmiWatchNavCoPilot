@@ -29,6 +29,7 @@ import com.redmiwatch.navcopilot.core.orchestrator.CrossAppOrchestrationBus
 import com.redmiwatch.navcopilot.core.orchestrator.CrossAppOrchestrationBusImpl
 import com.redmiwatch.navcopilot.data.datastore.UserSettingsDataStore
 import com.redmiwatch.navcopilot.data.db.AppDatabase
+import com.redmiwatch.navcopilot.data.health.WatchGnssSyncRepository
 import com.redmiwatch.navcopilot.data.resolver.MapsShortLinkResolver
 import com.redmiwatch.navcopilot.fusion.DualNavFusionEngine
 import com.redmiwatch.navcopilot.gatekeeper.WatchConnectionGatekeeperImpl
@@ -50,6 +51,13 @@ import com.redmiwatch.navcopilot.watchrender.layer1.GlyphFallbackRegistry
 import com.redmiwatch.navcopilot.watchrender.layer1.MiFitnessNotificationDispatcher
 import com.redmiwatch.navcopilot.watchrender.layer1.TacticalUnicodeMapRenderer
 import com.redmiwatch.navcopilot.watchrender.layer1.WatchLineWrapCalculator
+import com.redmiwatch.navcopilot.watchrender.layer2.GnaviWazeWatchRasterRenderer
+import com.redmiwatch.navcopilot.watchrender.transport.FutureVelaWearOsAdapter
+import com.redmiwatch.navcopilot.watchrender.transport.GadgetbridgeBleAdapter
+import com.redmiwatch.navcopilot.watchrender.transport.MiFitnessModRpkAdapter
+import com.redmiwatch.navcopilot.watchrender.transport.StockMiFitnessTextAdapter
+import com.redmiwatch.navcopilot.watchrender.transport.WatchTransportRegistry
+import com.redmiwatch.navcopilot.watchrender.transport.WatchfacePhotoSyncAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -121,6 +129,26 @@ class NavCoPilotApplication :
             gatekeeper = gatekeeper,
             poster = AndroidWatchNotificationPoster(applicationContext)
         )
+    }
+
+    val rasterRenderer: GnaviWazeWatchRasterRenderer by lazy {
+        GnaviWazeWatchRasterRenderer()
+    }
+
+    val watchTransportRegistry: WatchTransportRegistry by lazy {
+        WatchTransportRegistry(
+            listOf(
+                StockMiFitnessTextAdapter(watchNotificationDispatcher),
+                WatchfacePhotoSyncAdapter(applicationContext),
+                MiFitnessModRpkAdapter(),
+                GadgetbridgeBleAdapter(applicationContext),
+                FutureVelaWearOsAdapter()
+            )
+        )
+    }
+
+    val watchGnssSyncRepository: WatchGnssSyncRepository by lazy {
+        WatchGnssSyncRepository(applicationContext)
     }
 
     val dualNavFusionEngine: DualNavFusionEngine by lazy {
@@ -496,5 +524,15 @@ class NavCoPilotApplication :
         }
 
         gatekeeper.refreshBluetoothState()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (!gatekeeper.isWatchConnectedFast && !gatekeeper.isLabBypassEnabled.value &&
+            level >= TRIM_MEMORY_BACKGROUND
+        ) {
+            wristVoiceBridge.cancelActiveSession()
+            watchMediaSessionBridge.deactivateBridge()
+        }
     }
 }

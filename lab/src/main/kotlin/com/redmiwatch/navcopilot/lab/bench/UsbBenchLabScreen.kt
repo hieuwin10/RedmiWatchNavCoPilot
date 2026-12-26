@@ -89,7 +89,16 @@ fun UsbBenchLabScreen(
     onRunScoLoopbackTest: () -> Unit = {},
     onSimulateDoubleTapGemini: () -> Unit = {},
     onSimulatePrevRepeatNav: () -> Unit = {},
-    onSimulateMagicCall999: () -> Unit = {}
+    onSimulateMagicCall999: () -> Unit = {},
+    transportLabels: List<Pair<String, String>> = emptyList(),
+    activeTransportId: String = "STOCK_MI_FITNESS_TEXT",
+    lastLayer2Summary: String? = null,
+    gnssTracksSummary: List<String> = emptyList(),
+    gnssStatusMessage: String? = null,
+    onSelectTransport: (String) -> Unit = {},
+    onRenderLayer2AndExportBin: () -> Unit = {},
+    onSyncHealthConnect: () -> Unit = {},
+    onImportGpxFile: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val bg = Color(0xFF0A0D12)
@@ -406,7 +415,62 @@ fun UsbBenchLabScreen(
             }
         }
 
-        // 5. Filterable Console Log
+        // 5. Layer 2 Raster 410x502 / Gen2 .bin 3652 / Transport Drivers & Health Connect GNSS (M6)
+        Surface(color = cardBg, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("5. LAYER 2 RASTER (410×502) • .BIN 3652 • GNSS / .GPX", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+
+                if (transportLabels.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        transportLabels.forEach { (id, label) ->
+                            FilterChip(label, activeTransportId == id) { onSelectTransport(id) }
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = onRenderLayer2AndExportBin,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0D47A1)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("🖼️ Xuất 410×502 PNG + .bin (DeviceType 3652)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                lastLayer2Summary?.let { summary ->
+                    Text(summary, color = green, fontSize = 10.sp, style = TextStyle(fontFamily = FontFamily.Monospace))
+                }
+
+                HorizontalDivider(color = Color(0xFF263238))
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InjectBtn("⌚ Sync Health Connect", Color(0xFF00695C), Modifier.weight(1f), onSyncHealthConnect)
+                    InjectBtn("📂 Nhập file .GPX", Color(0xFF37474F), Modifier.weight(1f), onImportGpxFile)
+                }
+                gnssStatusMessage?.let { msg ->
+                    Text(msg, color = amber, fontSize = 10.sp)
+                }
+                if (gnssTracksSummary.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color.Black)
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        gnssTracksSummary.take(5).forEach { line ->
+                            Text(line, color = Color(0xFFCBD5E1), fontSize = 10.sp, style = TextStyle(fontFamily = FontFamily.Monospace))
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Filterable Console Log
         Surface(color = cardBg, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
@@ -414,7 +478,7 @@ fun UsbBenchLabScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("5. CONSOLE LOG (${filteredLogs.size})", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("6. CONSOLE LOG (${filteredLogs.size})", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = {
                             val text = filteredLogs.joinToString("\n") { "${formatTime(it.timestampMs)} [${it.tag}] ${it.message}" }

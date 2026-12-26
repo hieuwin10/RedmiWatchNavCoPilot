@@ -3,8 +3,8 @@
 Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới.
 
 ## Trạng thái
-- Roadmap M0→M6. **Xong: M0, M1, M2, M3, M4, M5** (83/83 unit test, `:app:assembleDebug` OK — `app-debug.apk` 74 MB, `versionName = 0.5.0-m5`). **Còn: M6.**
-  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 3`, `fusion: 7`, `hud: 8`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 11` (0 failures, 0 errors).
+- Roadmap M0→M6. **Hoàn tất: M0, M1, M2, M3, M4, M5, M6** (`90/90` unit test, `:app:assembleDebug` OK — `app-debug.apk` 74 MB, `versionCode = 2`, `versionName = "1.0.0-m6"`).
+  - Phân bổ test: `app: 17`, `bridge: 16`, `core: 4`, `data: 5`, `fusion: 7`, `hud: 9`, `lab: 2`, `map/engine: 3`, `voice: 12`, `watch-render: 15` (0 failures, 0 errors, 0 skipped).
 - Spec gốc: `docs/handoff/00..04-*.md`. Skill dự án (kiến trúc + kịch bản Waze/GMaps): `docs/handoff/SKILL.md`.
 - Script dựng môi trường (idempotent): `tools/env-setup.sh` (Android SDK 34/35/36, JDK 21, Gradle 8.8).
 
@@ -13,7 +13,7 @@ Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới
    - **Lưu ý VM:** nếu `~/.gradle/init.d/maven-central-mirror.gradle` trả HTTP `403 Forbidden` (Google Maven Central mirror bị chặn), hãy xóa file `~/.gradle/init.d/maven-central-mirror.gradle` để Gradle tải trực tiếp từ `repo.maven.apache.org`.
 2. Copy `docs/handoff/SKILL.md` vào `~/.agents/skills/redmi-watch-nav-copilot/SKILL.md` (script đã tự tạo).
 3. Build/test: `./gradlew testDebugUnitTest :app:assembleDebug --no-daemon --parallel --build-cache`.
-4. Prompt gợi ý cho agent: "Đọc HANDOFF.md và docs/handoff, tiếp tục M6".
+4. Kiểm thử thực địa trên thiết bị thật theo checklist `TC-01..TC-09` bên dưới.
 
 ## Thiết kế đã chốt với user
 - User đi **xe máy**, Redmi Watch 5 Lite là HUD chính (Mi Fitness gốc).
@@ -45,8 +45,33 @@ Tài liệu bàn giao để tiếp tục trên tài khoản / phiên agent mới
   - Nối dây `NavCoPilotApplication`, `CoPilotOrchestratorService`, `MainActivity` (`ROLE_CALL_REDIRECTION` launcher + live SCO state).
   - HUD thêm nút `🎙️ Voice` (NavRail + compact header) + banner trạng thái SCO live; Lab thêm mục `4. KIỂM THỬ ÂM THANH & PHÍM ĐỒNG HỒ (BT HFP SCO)` (nút 3s Loopback, Double-Tap, Refresh Card, `*999` Dry-Run).
 
-## Việc tiếp theo
-- **M6:** Layer 2 raster `410×502` AMOLED / watchface `.bin` (`DeviceType = 3652`, Floyd-Steinberg 240 màu), Health Connect / `.gpx`, hardening & tối ưu pin/field test.
+## Đã hoàn thành trong M6 (Layer 2 Raster, `.bin 3652`, 5 Transports, Health Connect/`.gpx`, Hardening)
+- **`:watch-render`:**
+  - `layer2/GnaviWazeWatchRasterRenderer.kt`: render frame `410×502` AMOLED (xoay 4 chiều `WatchDisplayRotation`, bo góc `R=48f`), pure-JVM `renderSoftwarePreviewRgba`, `synthesizeFallbackGeometry`, và Android `renderFrame` fallback an toàn.
+  - `layer2/FloydSteinbergQuantizer.kt`: bảng màu xác định `240` màu (24 màu Gnavi/Waze neo + 216 khối `6×6×6`), Floyd-Steinberg diffusion, `Gen2WatchfaceBinPackager` (`MAGIC = "RW5L"`, `FORMAT_VERSION = 2`, `DeviceType = 3652`, header `22 bytes` little-endian + CRC32 verify).
+  - `transport/WatchTransportAdapters.kt`: 5 driver (`StockMiFitnessTextAdapter`, `WatchfacePhotoSyncAdapter`, `MiFitnessModRpkAdapter`, `GadgetbridgeBleAdapter`, `FutureVelaWearOsAdapter`) + `WatchTransportRegistry`.
+- **`:data`:**
+  - `data/build.gradle.kts` chuyển sang `api(libs.androidx.health.connect)`.
+  - `health/WatchGnssModels.kt`, `health/GpxTrackParser.kt` (Haversine + SAX GPX 1.0/1.1 thuần JVM, tắt external entities, xuất GPX 1.1), `health/WatchGnssSyncRepository.kt` (Health Connect `READ_EXERCISE` + hằng chuỗi `"android.permission.health.READ_EXERCISE_ROUTES"`, xử lý `ConsentRequired`, SAF `.gpx` import).
+  - `db/RideTrackEntity.kt` + `AppDatabase` v2 (`rideTrackDao()`).
+- **`:hud`, `:lab`, `:app`, Manifest:**
+  - `PermissionDoctorEngine.kt`: thêm check #10 (`CHECK_HEALTH_CONNECT`).
+  - `UsbBenchLabScreen.kt`: thêm mục `5. LAYER 2 RASTER (410×502) • .BIN 3652 • GNSS / .GPX` (Console Log chuyển sang mục `6`).
+  - `AndroidManifest.xml`: thêm `READ_EXERCISE`, `READ_EXERCISE_ROUTES`, `ACTION_SHOW_PERMISSIONS_RATIONALE`, `ViewPermissionUsageActivity` (`START_VIEW_PERMISSION_USAGE` / `HEALTH_PERMISSIONS`); giữ nguyên **0** `AccessibilityService` / `SYSTEM_ALERT_WINDOW` / Hilt.
+  - `NavCoPilotApplication.kt` nối `rasterRenderer`, `watchTransportRegistry`, `watchGnssSyncRepository`, và `onTrimMemory()` hardening.
+  - `MainActivity.kt` nối `PermissionController.createRequestPermissionResultContract()`, `OpenDocument` `.gpx`, collector Room `rideTracks`, và toàn bộ callback Lab Section 5.
+  - `app/build.gradle.kts`: nâng `versionCode = 2`, `versionName = "1.0.0-m6"`.
+
+## Checklist kiểm thử thực địa (`adb` — `TC-01..TC-09`)
+- **TC-01 (Cài đặt):** `adb install -r -g app/build/outputs/apk/debug/app-debug.apk && adb shell am start -n com.redmiwatch.navcopilot/.MainActivity`
+- **TC-02 (Xoay 4 chiều `0°/90°/180°/270°`):** `adb shell settings put system accelerometer_rotation 0`, đổi `user_rotation` `0..3`, kiểm tra `adb shell dumpsys window | grep mCurrentRotation`, bật lại auto-rotate.
+- **TC-03 (NLS & Mi Fitness repost):** `adb shell cmd notification allow_listener com.redmiwatch.navcopilot/com.redmiwatch.navcopilot.bridge.listener.MultiAppNotificationBridgeService` và `adb logcat -s WatchNav:* BtGate:* Throttle:* WatchPush:* ScoBridge:* CrossBus:* MediaBridge:*`
+- **TC-04 (FGS API 34/35 & 0% pin chờ):** `adb shell dumpsys activity services com.redmiwatch.navcopilot | grep -E "CoPilotOrchestratorService|WristVoiceSessionService|foregroundServiceType"` và `dumpsys power | grep -E "com.redmiwatch.navcopilot|PARTIAL_WAKE_LOCK"`
+- **TC-05 (CallRedirection & Double-tap `⏭️⏭️`):** `adb shell cmd role get-role-holders android.app.role.CALL_REDIRECTION`, gửi 2 lần `adb shell input keyevent KEYCODE_MEDIA_NEXT` trong `<600ms`.
+- **TC-06 (HFP SCO & Audio Ducking):** `adb shell dumpsys audio | grep -E "BT_SCO|mCommunicationDevice|AudioFocus"` và `dumpsys bluetooth_manager | grep -E "Redmi Watch|HFP|HeadsetService"`.
+- **TC-07 (Doze survival):** `adb shell dumpsys deviceidle whitelist +com.redmiwatch.navcopilot`, thử `force-idle` rồi `unforce`.
+- **TC-08 / TC-09 (Coolwalk Gnavi × Waze Mod & MediaSession):** `adb logcat -s HudCoolwalk:* MapEngine:* WatchPush:*` và `adb shell dumpsys media_session | grep -E "spotify|youtube.music|com.redmiwatch.navcopilot|Sessions Stack"`.
+- **Thực địa M6:** Kiểm tra Permission Doctor mục #10 (`CHECK_HEALTH_CONNECT`), mở Lab mục `5` để xuất `410×502 PNG + .bin 3652`, chuyển đổi 5 transport adapter, đồng bộ Health Connect và import file `.gpx`.
 
 ## Lưu ý kỹ thuật
 - Unit test JVM: không dùng `android.net.Uri`/`Location`/`Bundle`/`Bitmap` (dùng `HttpUrl`, Haversine thuần, `MapFieldSource`, `RawRgbaBitmap`, platform interfaces).

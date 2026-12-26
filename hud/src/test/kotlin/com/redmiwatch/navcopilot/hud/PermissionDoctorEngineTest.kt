@@ -97,4 +97,20 @@ class PermissionDoctorEngineTest {
         val item = report.items.first { it.id == PermissionDoctorEngine.CHECK_WAZE_API }
         assertEquals(CheckStatus.NOT_APPLICABLE, item.status)
     }
+
+    @Test
+    fun healthConnectCheckReflectsAvailabilityAndPermissions() {
+        val missingEnv = baseEnv().copy(isHealthConnectAvailable = false, hasHealthConnectPermissions = false)
+        val missingItem = PermissionDoctorEngine.evaluate(missingEnv).items
+            .first { it.id == PermissionDoctorEngine.CHECK_HEALTH_CONNECT }
+        assertEquals(CheckStatus.NOT_APPLICABLE, missingItem.status)
+
+        val grantedEnv = baseEnv().copy(isHealthConnectAvailable = true, hasHealthConnectPermissions = true)
+        val grantedReport = PermissionDoctorEngine.evaluate(grantedEnv)
+        val grantedItem = grantedReport.items.first { it.id == PermissionDoctorEngine.CHECK_HEALTH_CONNECT }
+        assertEquals(CheckStatus.PASS, grantedItem.status)
+        val json = PermissionDoctorEngine.exportAnonymizedJson(grantedEnv, grantedReport)
+        assertTrue(json.contains("\"health_connect_available\": true"))
+        assertTrue(json.contains("\"health_connect_granted\": true"))
+    }
 }

@@ -65,6 +65,17 @@ import com.redmiwatch.navcopilot.service.CoPilotOrchestratorService
 import com.redmiwatch.navcopilot.service.ForegroundServiceTypeResolver
 import com.redmiwatch.navcopilot.core.contract.WristTriggerSource
 import com.redmiwatch.navcopilot.voice.trigger.GeminiCallRedirectionService
+import androidx.health.connect.client.PermissionController
+import com.redmiwatch.navcopilot.core.model.ManeuverType
+import com.redmiwatch.navcopilot.core.model.TacticalNavSnapshot
+import com.redmiwatch.navcopilot.data.db.RideTrackEntity
+import com.redmiwatch.navcopilot.data.health.ImportedWatchWorkoutTrack
+import com.redmiwatch.navcopilot.data.health.WatchGnssSyncRepository
+import com.redmiwatch.navcopilot.watchrender.layer2.FloydSteinbergQuantizer
+import com.redmiwatch.navcopilot.watchrender.layer2.Gen2WatchfaceBinPackager
+import com.redmiwatch.navcopilot.watchrender.transport.TransportKind
+import com.redmiwatch.navcopilot.watchrender.transport.WatchfacePhotoSyncAdapter
+import java.time.Instant
 import kotlinx.coroutines.launch
 
 private enum class ActiveScreen { HUD, DOCTOR, LAB }
@@ -176,6 +187,64 @@ class MainActivity : ComponentActivity() {
             val lastLoopbackResult by app.wristVoiceBridge.lastLoopbackResult.collectAsState()
             val micRmsDbfs by app.scoAudioController.micRmsDbfs.collectAsState()
             val lastScoLatencyMs by app.scoAudioController.lastScoConnectLatencyMs.collectAsState()
+            val activeTransportKind by app.watchTransportRegistry.activeKind.collectAsState()
+            val rideTracks by app.database.rideTrackDao().observeRecent().collectAsState(initial = emptyList())
+            var hasHealthConnectPerms by remember { mutableStateOf(false) }
+            var lastLayer2Summary by remember { mutableStateOf<String?>(null) }
+            var gnssStatusMessage by remember { mutableStateOf<String?>(null) }
+
+            val persistTrack: suspend (ImportedWatchWorkoutTrack) -> Unit = { track ->
+                app.database.rideTrackDao().upsert(
+                    RideTrackEntity(
+                        sessionId = track.sessionId,
+                        title = track.title,
+                        sourcePackage = track.sourcePackage,
+                        startTimeEpochMs = track.startTimeEpochMs,
+                        endTimeEpochMs = track.endTimeEpochMs,
+                        totalDistanceMeters = track.totalDistanceMeters,
+                        maxSpeedKmh = track.maxSpeedKmh,
+                        avgSpeedKmh = track.avgSpeedKmh,
+                        pointCount = track.points.size
+                    )
+                )
+            }
+
+            val healthPermLauncher = rememberLauncherForActivityResult(
+                contract = PermissionController.createRequestPermissionResultContract()
+            ) { granted ->
+                hasHealthConnectPerms = granted.containsAll(WatchGnssSyncRepository.REQUIRED_HEALTH_PERMISSIONS)
+                doctorRefreshTick.intValue++
+                if (hasHealthConnectPerms) {
+                    scope.launch {
+                        val synced = app.watchGnssSyncRepository.syncRecentWatchGnssWorkouts(
+                            Instant.now().minusSeconds(30L * 86_400L)
+                        )
+                        synced.forEach { persistTrack(it) }
+                        gnssStatusMessage = "Đã đồng bộ ${synced.size} buổi tập từ Health Connect"
+                    }
+                } else {
+                    gnssStatusMessage = "Chưa cấp đủ quyền Health Connect"
+                }
+            }
+
+            val gpxPickerLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.OpenDocument()
+            ) { uri ->
+                if (uri != null) {
+                    scope.launch {
+                        val res = app.watchGnssSyncRepository.importGpxUri(uri)
+                        res.fold(
+                            onSuccess = { track ->
+                                persistTrack(track)
+                                gnssStatusMessage = "Đã nhập GPX: ${track.title} (${track.points.size} điểm, ${"%.2f".format(track.totalDistanceMeters / 1000f)} km)"
+                            },
+                            onFailure = { err ->
+                                gnssStatusMessage = "Lỗi đọc GPX: ${err.message}"
+                            }
+                        )
+                    }
+                }
+            }
 
             val savedPlaceEntities by app.database.savedPlaceDao().observeAll().collectAsState(initial = emptyList())
             val configuredSpeedLimitKmh by app.userSettingsDataStore.configuredSpeedLimitKmh.collectAsState(initial = 50)
@@ -195,18 +264,26 @@ class MainActivity : ComponentActivity() {
             val oemAutostartConfirmed by app.userSettingsDataStore.oemAutostartConfirmed.collectAsState(initial = false)
 
             val refreshKey = doctorRefreshTick.intValue
+            val isHealthAvailable = remember(refreshKey) { app.watchGnssSyncRepository.isHealthConnectAvailable() }
+            LaunchedEffect(refreshKey) {
+                hasHealthConnectPerms = app.watchGnssSyncRepository.hasAllPermissions()
+            }
             val doctorEnv = remember(
                 refreshKey,
                 isWatchConnected,
                 miFitnessConfirmed,
                 oemAutostartConfirmed,
-                wazeApiStatus
+                wazeApiStatus,
+                isHealthAvailable,
+                hasHealthConnectPerms
             ) {
                 buildDoctorEnvironment(
                     isWatchConnected = isWatchConnected,
                     isMiFitnessConfirmed = miFitnessConfirmed,
                     isOemAutostartConfirmed = oemAutostartConfirmed,
-                    wazeApiStatus = wazeApiStatus
+                    wazeApiStatus = wazeApiStatus,
+                    isHealthConnectAvailable = isHealthAvailable,
+                    hasHealthConnectPermissions = hasHealthConnectPerms
                 )
             }
             val doctorReport = remember(doctorEnv) { PermissionDoctorEngine.evaluate(doctorEnv) }
@@ -604,6 +681,21 @@ class MainActivity : ComponentActivity() {
                                             doctorStatusToast = "Thiết bị không hỗ trợ ROLE_CALL_REDIRECTION (dùng ⏭️⏭️ hoặc nút 🎙️)"
                                         }
                                     }
+                                    PermissionDoctorEngine.CHECK_HEALTH_CONNECT -> {
+                                        if (!isHealthAvailable) {
+                                            doctorStatusToast = "Chưa cài Health Connect — bạn vẫn nhập được file .gpx trong Lab"
+                                        } else if (!hasHealthConnectPerms) {
+                                            healthPermLauncher.launch(WatchGnssSyncRepository.REQUIRED_HEALTH_PERMISSIONS)
+                                        } else {
+                                            scope.launch {
+                                                val synced = app.watchGnssSyncRepository.syncRecentWatchGnssWorkouts(
+                                                    Instant.now().minusSeconds(30L * 86_400L)
+                                                )
+                                                synced.forEach { persistTrack(it) }
+                                                doctorStatusToast = "Đã đồng bộ ${synced.size} buổi tập GNSS từ Health Connect"
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             onItemSecondaryAction = { id ->
@@ -704,6 +796,63 @@ class MainActivity : ComponentActivity() {
                             },
                             onSimulateMagicCall999 = {
                                 app.wristVoiceBridge.dryRunCallRedirection("*999")
+                            },
+                            transportLabels = TransportKind.entries.map { it.name to it.labelVi },
+                            activeTransportId = activeTransportKind.name,
+                            lastLayer2Summary = lastLayer2Summary,
+                            gnssTracksSummary = rideTracks.map { t ->
+                                "${t.title} • ${"%.2f".format(t.totalDistanceMeters / 1000f)}km • ${t.pointCount}pt • max ${"%.0f".format(t.maxSpeedKmh)}km/h"
+                            },
+                            gnssStatusMessage = gnssStatusMessage,
+                            onSelectTransport = { id ->
+                                TransportKind.entries.firstOrNull { it.name == id }?.let { kind ->
+                                    app.watchTransportRegistry.selectTransport(kind)
+                                }
+                            },
+                            onRenderLayer2AndExportBin = {
+                                scope.launch {
+                                    val snap = app.watchOutputEventConsumer.latestSnapshot.value
+                                        ?: TacticalNavSnapshot(
+                                            timestampMs = System.currentTimeMillis(),
+                                            scenario = WatchCardScenario.STANDARD_MANEUVER,
+                                            priority = DispatchPriority.MILESTONE_NORMAL,
+                                            watchDisplayRotation = watchDisplayRotation,
+                                            maneuver = ManeuverType.TURN_RIGHT,
+                                            distanceToTurnMeters = 487,
+                                            primaryStreetName = "Võ Văn Kiệt",
+                                            currentSpeedKmh = 29,
+                                            speedLimitKmh = 50,
+                                            etaText = "16:22",
+                                            remainingMinutesLabel = "32 ph",
+                                            remainingDistanceLabel = "15 km",
+                                            routeProgressRatio = 0.34f
+                                        )
+                                    val frame = app.rasterRenderer.renderFrame(snap.copy(watchDisplayRotation = watchDisplayRotation), isNightMode = isNightAmoled)
+                                    val quantized = FloydSteinbergQuantizer.quantize240(frame.rawRgba)
+                                    val binBytes = Gen2WatchfaceBinPackager.packExperimentalBin(quantized, frame.rotation.degrees)
+                                    val hdr = Gen2WatchfaceBinPackager.parseAndVerifyHeader(binBytes)
+                                    val photoSync = app.watchTransportRegistry.adapterFor(TransportKind.WATCHFACE_PHOTO_SYNC) as? WatchfacePhotoSyncAdapter
+                                    val exported = photoSync?.pushRasterFrame(frame, snap) ?: false
+                                    lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .bin3652=${binBytes.size / 1024}KB | CRC=${if (hdr != null) "OK" else "ERR"} | Saved=$exported"
+                                }
+                            },
+                            onSyncHealthConnect = {
+                                if (!isHealthAvailable) {
+                                    gnssStatusMessage = "Health Connect chưa khả dụng trên thiết bị này"
+                                } else if (!hasHealthConnectPerms) {
+                                    healthPermLauncher.launch(WatchGnssSyncRepository.REQUIRED_HEALTH_PERMISSIONS)
+                                } else {
+                                    scope.launch {
+                                        val synced = app.watchGnssSyncRepository.syncRecentWatchGnssWorkouts(
+                                            Instant.now().minusSeconds(30L * 86_400L)
+                                        )
+                                        synced.forEach { persistTrack(it) }
+                                        gnssStatusMessage = "Đã đồng bộ ${synced.size} buổi tập Health Connect"
+                                    }
+                                }
+                            },
+                            onImportGpxFile = {
+                                gpxPickerLauncher.launch(arrayOf("*/*"))
                             }
                         )
                     }
@@ -748,7 +897,9 @@ class MainActivity : ComponentActivity() {
         isWatchConnected: Boolean,
         isMiFitnessConfirmed: Boolean,
         isOemAutostartConfirmed: Boolean,
-        wazeApiStatus: WazeDataApiStatus
+        wazeApiStatus: WazeDataApiStatus,
+        isHealthConnectAvailable: Boolean = false,
+        hasHealthConnectPermissions: Boolean = false
     ): DoctorEnvironmentSnapshot {
         val hasBtConnect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) ==
@@ -815,7 +966,9 @@ class MainActivity : ComponentActivity() {
             isOemAutostartConfirmed = isOemAutostartConfirmed,
             isCallRedirectionAvailable = callRedirectAvailable,
             isCallRedirectionHeld = callRedirectHeld,
-            wazeApiStatus = wazeApiStatus
+            wazeApiStatus = wazeApiStatus,
+            isHealthConnectAvailable = isHealthConnectAvailable,
+            hasHealthConnectPermissions = hasHealthConnectPermissions
         )
     }
 

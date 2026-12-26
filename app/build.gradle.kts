@@ -12,8 +12,8 @@ android {
         applicationId = "com.redmiwatch.navcopilot"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.5.0-m5"
+        versionCode = 2
+        versionName = "1.0.0-m6"
     }
 
     buildTypes {

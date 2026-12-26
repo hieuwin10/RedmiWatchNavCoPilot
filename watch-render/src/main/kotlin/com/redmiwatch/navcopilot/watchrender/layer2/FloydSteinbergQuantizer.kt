@@ -1,0 +1,274 @@
+package com.redmiwatch.navcopilot.watchrender.layer2
+
+import com.redmiwatch.navcopilot.core.model.RawRgbaBitmap
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.CRC32
+import kotlin.math.roundToInt
+
+/**
+ * Indexed 240-color palette image prepared for Gen2 Redmi Watch 5 Lite `.bin` packaging.
+ * Palette quantization and Gen2 `DeviceType = 3652` experimental container inspired by
+ * `quanbt4567/watch5-super-hub` (MIT License).
+ */
+data class QuantizedIndexedImage(
+    val width: Int,
+    val height: Int,
+    val paletteRgb: IntArray,
+    val indices: ByteArray
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is QuantizedIndexedImage) return false
+        return width == other.width &&
+            height == other.height &&
+            paletteRgb.contentEquals(other.paletteRgb) &&
+            indices.contentEquals(other.indices)
+    }
+
+    override fun hashCode(): Int {
+        var result = width
+        result = 31 * result + height
+        result = 31 * result + paletteRgb.contentHashCode()
+        result = 31 * result + indices.contentHashCode()
+        return result
+    }
+}
+
+data class Gen2BinHeader(
+    val magic: String,
+    val deviceType: Int,
+    val version: Int,
+    val width: Int,
+    val height: Int,
+    val rotationDegrees: Int,
+    val paletteSize: Int,
+    val payloadCrc32: Long
+)
+
+/**
+ * Pure-JVM deterministic 240-color Floyd-Steinberg error-diffusion quantizer tuned for
+ * Google Maps x Gnavi x Waze Mod AMOLED palettes.
+ */
+object FloydSteinbergQuantizer {
+    const val MAX_COLORS = 240
+
+    private val anchorColorsRgb: IntArray = intArrayOf(
+        0x0B101B, // Night AMOLED map bg
+        0x1E293B, // Night minor road
+        0x334155, // Night major road
+        0x475569, // Night major border
+        0xF8F4F0, // Day Google Maps bg
+        0xFDE293, // Day major road fill
+        0xF6AD55, // Day major road border
+        0x1A73E8, // Google Maps route blue
+        0x0D47A1, // Route blue border
+        0x34A853, // Progress green / GPS dot
+        0x00E5FF, // Progress cyan
+        0x38BDF8, // Recenter dot
+        0xDC2626, // Waze hazard pill
+        0xE53935, // Speed limit ring
+        0xFF1744, // Overspeed alert red
+        0x1C1C20, // Maneuver card dark
+        0x2A2B32, // Street pill bg
+        0x94A3B8, // Muted label gray
+        0xCBD5E1, // Secondary text gray
+        0xE2E8F0, // Light label gray
+        0xFFFFFF, // Pure white
+        0x000000, // Pure black
+        0xFFB300, // Amber warning
+        0x22C55E  // Emerald accent
+    )
+
+    /** Deterministic 240-color palette: 24 Gnavi/Waze anchor colors + 216 uniform 6x6x6 RGB cube colors. */
+    val palette240: IntArray by lazy {
+        val list = ArrayList<Int>(MAX_COLORS)
+        anchorColorsRgb.forEach { list.add(it and 0xFFFFFF) }
+        val steps = intArrayOf(0, 51, 102, 153, 204, 255)
+        for (r in steps) {
+            for (g in steps) {
+                for (b in steps) {
+                    if (list.size >= MAX_COLORS) break
+                    list.add((r shl 16) or (g shl 8) or b)
+                }
+            }
+        }
+        list.toIntArray()
+    }
+
+    fun quantize240(rgba: RawRgbaBitmap): QuantizedIndexedImage {
+        val w = rgba.width.coerceAtLeast(1)
+        val h = rgba.height.coerceAtLeast(1)
+        val count = w * h
+        val pal = palette240
+
+        val rBuf = FloatArray(count)
+        val gBuf = FloatArray(count)
+        val bBuf = FloatArray(count)
+
+        for (i in 0 until count) {
+            val c = if (i < rgba.pixels.size) rgba.pixels[i] else 0xFF000000.toInt()
+            rBuf[i] = ((c ushr 16) and 0xFF).toFloat()
+            gBuf[i] = ((c ushr 8) and 0xFF).toFloat()
+            bBuf[i] = (c and 0xFF).toFloat()
+        }
+
+        val indices = ByteArray(count)
+        for (y in 0 until h) {
+            val rowOffset = y * w
+            for (x in 0 until w) {
+                val idx = rowOffset + x
+                val oldR = rBuf[idx].coerceIn(0f, 255f)
+                val oldG = gBuf[idx].coerceIn(0f, 255f)
+                val oldB = bBuf[idx].coerceIn(0f, 255f)
+
+                val pIdx = findNearestPaletteIndex(oldR.roundToInt(), oldG.roundToInt(), oldB.roundToInt(), pal)
+                indices[idx] = pIdx.toByte()
+
+                val chosen = pal[pIdx]
+                val newR = (chosen ushr 16) and 0xFF
+                val newG = (chosen ushr 8) and 0xFF
+                val newB = chosen and 0xFF
+
+                val errR = oldR - newR
+                val errG = oldG - newG
+                val errB = oldB - newB
+
+                if (x + 1 < w) {
+                    diffuse(rBuf, gBuf, bBuf, idx + 1, errR, errG, errB, 7f / 16f)
+                }
+                if (y + 1 < h) {
+                    val down = idx + w
+                    if (x > 0) diffuse(rBuf, gBuf, bBuf, down - 1, errR, errG, errB, 3f / 16f)
+                    diffuse(rBuf, gBuf, bBuf, down, errR, errG, errB, 5f / 16f)
+                    if (x + 1 < w) diffuse(rBuf, gBuf, bBuf, down + 1, errR, errG, errB, 1f / 16f)
+                }
+            }
+        }
+        return QuantizedIndexedImage(w, h, pal.copyOf(), indices)
+    }
+
+    private fun diffuse(
+        rBuf: FloatArray,
+        gBuf: FloatArray,
+        bBuf: FloatArray,
+        idx: Int,
+        errR: Float,
+        errG: Float,
+        errB: Float,
+        weight: Float
+    ) {
+        rBuf[idx] = (rBuf[idx] + errR * weight).coerceIn(0f, 255f)
+        gBuf[idx] = (gBuf[idx] + errG * weight).coerceIn(0f, 255f)
+        bBuf[idx] = (bBuf[idx] + errB * weight).coerceIn(0f, 255f)
+    }
+
+    private fun findNearestPaletteIndex(r: Int, g: Int, b: Int, palette: IntArray): Int {
+        var bestIdx = 0
+        var bestDist = Int.MAX_VALUE
+        for (i in palette.indices) {
+            val c = palette[i]
+            val pr = (c ushr 16) and 0xFF
+            val pg = (c ushr 8) and 0xFF
+            val pb = c and 0xFF
+            val dr = r - pr
+            val dg = g - pg
+            val db = b - pb
+            // Weighted perceptual RGB squared distance
+            val dist = dr * dr * 3 + dg * dg * 4 + db * db * 2
+            if (dist < bestDist) {
+                bestDist = dist
+                bestIdx = i
+                if (dist == 0) break
+            }
+        }
+        return bestIdx
+    }
+}
+
+/**
+ * Experimental Gen2 Watchface `.bin` container packager for Redmi Watch 5 Lite (`DeviceType = 3652`).
+ * Header layout (22 bytes, little-endian):
+ *   [0..3]   ASCII magic "RW5L"
+ *   [4..7]   deviceType (uint32 = 3652)
+ *   [8..9]   formatVersion (uint16 = 2)
+ *   [10..11] width (uint16)
+ *   [12..13] height (uint16)
+ *   [14..15] rotationDegrees (uint16)
+ *   [16..17] paletteSize (uint16, max 240)
+ *   [18..21] payloadCrc32 (uint32)
+ */
+object Gen2WatchfaceBinPackager {
+    const val DEVICE_TYPE_REDMI_WATCH_5_LITE = 3652
+    const val MAGIC_HEADER = "RW5L"
+    const val FORMAT_VERSION = 2
+    const val HEADER_BYTES = 22
+
+    fun packExperimentalBin(
+        image: QuantizedIndexedImage,
+        rotationDegrees: Int = 0
+    ): ByteArray {
+        val palSize = image.paletteRgb.size.coerceAtMost(FloydSteinbergQuantizer.MAX_COLORS)
+        val payloadSize = palSize * 3 + image.indices.size
+        val payload = ByteArray(payloadSize)
+        var off = 0
+        for (i in 0 until palSize) {
+            val rgb = image.paletteRgb[i]
+            payload[off++] = ((rgb ushr 16) and 0xFF).toByte()
+            payload[off++] = ((rgb ushr 8) and 0xFF).toByte()
+            payload[off++] = (rgb and 0xFF).toByte()
+        }
+        System.arraycopy(image.indices, 0, payload, off, image.indices.size)
+
+        val crc = CRC32().apply { update(payload) }.value
+
+        val buf = ByteBuffer.allocate(HEADER_BYTES + payload.size).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put(MAGIC_HEADER.toByteArray(Charsets.US_ASCII))
+        buf.putInt(DEVICE_TYPE_REDMI_WATCH_5_LITE)
+        buf.putShort(FORMAT_VERSION.toShort())
+        buf.putShort(image.width.toShort())
+        buf.putShort(image.height.toShort())
+        buf.putShort((((rotationDegrees % 360) + 360) % 360).toShort())
+        buf.putShort(palSize.toShort())
+        buf.putInt(crc.toInt())
+        buf.put(payload)
+        return buf.array()
+    }
+
+    fun parseAndVerifyHeader(binBytes: ByteArray): Gen2BinHeader? {
+        if (binBytes.size < HEADER_BYTES) return null
+        val buf = ByteBuffer.wrap(binBytes).order(ByteOrder.LITTLE_ENDIAN)
+        val magicBytes = ByteArray(4)
+        buf.get(magicBytes)
+        val magic = String(magicBytes, Charsets.US_ASCII)
+        if (magic != MAGIC_HEADER) return null
+
+        val deviceType = buf.getInt()
+        val version = buf.getShort().toInt() and 0xFFFF
+        val width = buf.getShort().toInt() and 0xFFFF
+        val height = buf.getShort().toInt() and 0xFFFF
+        val rotation = buf.getShort().toInt() and 0xFFFF
+        val paletteSize = buf.getShort().toInt() and 0xFFFF
+        val expectedCrc = buf.getInt().toLong() and 0xFFFFFFFFL
+
+        if (deviceType != DEVICE_TYPE_REDMI_WATCH_5_LITE) return null
+        val expectedPayloadLen = paletteSize * 3 + width * height
+        if (binBytes.size != HEADER_BYTES + expectedPayloadLen) return null
+
+        val actualCrc = CRC32().apply {
+            update(binBytes, HEADER_BYTES, expectedPayloadLen)
+        }.value
+        if (actualCrc != expectedCrc) return null
+
+        return Gen2BinHeader(
+            magic = magic,
+            deviceType = deviceType,
+            version = version,
+            width = width,
+            height = height,
+            rotationDegrees = rotation,
+            paletteSize = paletteSize,
+            payloadCrc32 = actualCrc
+        )
+    }
+}

@@ -35,7 +35,9 @@ data class DoctorEnvironmentSnapshot(
     val isOemAutostartConfirmed: Boolean,
     val isCallRedirectionAvailable: Boolean,
     val isCallRedirectionHeld: Boolean,
-    val wazeApiStatus: WazeDataApiStatus
+    val wazeApiStatus: WazeDataApiStatus,
+    val isHealthConnectAvailable: Boolean = false,
+    val hasHealthConnectPermissions: Boolean = false
 )
 
 @Immutable
@@ -55,7 +57,8 @@ data class DoctorReport(
 
 /**
  * Pure-JVM Permission Doctor evaluator checking BT, GPS, Notifications, NLS/MediaSession,
- * Mi Fitness, Battery, OEM Autostart, Waze Mod / WYN Data API, and CallRedirection (M5 preview).
+ * Mi Fitness, Battery, OEM Autostart, Waze Mod / WYN Data API, CallRedirection (M5),
+ * and Health Connect SiFli GNSS (M6).
  */
 object PermissionDoctorEngine {
 
@@ -68,6 +71,7 @@ object PermissionDoctorEngine {
     const val CHECK_AUTOSTART = "oem_autostart"
     const val CHECK_WAZE_API = "waze_mod_wyn_api"
     const val CHECK_CALL_REDIRECT = "call_redirection_m5"
+    const val CHECK_HEALTH_CONNECT = "health_connect_gnss"
 
     fun evaluate(env: DoctorEnvironmentSnapshot): DoctorReport {
         val isXiaomiFamily = env.manufacturer.lowercase().let {
@@ -200,6 +204,23 @@ object PermissionDoctorEngine {
                     else -> "Chưa cấp (có thể bật ở M5)"
                 },
                 actionLabel = "Kiểm tra"
+            ),
+            DoctorCheckItem(
+                id = CHECK_HEALTH_CONNECT,
+                titleVi = "Health Connect (SiFli 5-GNSS)",
+                whyNeededVi = "Đồng bộ lộ trình chạy bộ/đạp xe độc lập từ Redmi Watch 5 Lite qua Mi Fitness (hoặc nhập file .gpx).",
+                status = when {
+                    !env.isHealthConnectAvailable -> CheckStatus.NOT_APPLICABLE
+                    env.hasHealthConnectPermissions -> CheckStatus.PASS
+                    else -> CheckStatus.WARN
+                },
+                mandatory = false,
+                detailText = when {
+                    !env.isHealthConnectAvailable -> "Chưa cài Health Connect (vẫn nhập được file .gpx)"
+                    env.hasHealthConnectPermissions -> "Đã cấp quyền READ_EXERCISE & READ_EXERCISE_ROUTES"
+                    else -> "Sẵn sàng — chưa cấp quyền đọc bài tập"
+                },
+                actionLabel = if (env.hasHealthConnectPermissions) "Đồng bộ" else "Cấp quyền"
             )
         )
 
@@ -253,6 +274,8 @@ object PermissionDoctorEngine {
           "waze_api_active_pkg": "${env.wazeApiStatus.activePackage.orEmpty()}",
           "waze_api_startup_state": "${env.wazeApiStatus.startupState}",
           "waze_api_available": [$pkgsJson],
+          "health_connect_available": ${env.isHealthConnectAvailable},
+          "health_connect_granted": ${env.hasHealthConnectPermissions},
           "accessibility_service": false,
           "system_alert_window": false
         }

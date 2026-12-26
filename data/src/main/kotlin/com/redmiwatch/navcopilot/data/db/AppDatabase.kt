@@ -8,14 +8,15 @@ import androidx.room.TypeConverters
 import com.redmiwatch.navcopilot.core.model.TravelMode
 
 @Database(
-    entities = [SavedPlaceEntity::class],
-    version = 1,
+    entities = [SavedPlaceEntity::class, RideTrackEntity::class],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(TravelModeConverters::class)
 abstract class AppDatabase : RoomDatabase() {
 
     abstract fun savedPlaceDao(): SavedPlaceDao
+    abstract fun rideTrackDao(): RideTrackDao
 
     suspend fun seedDefaultVietnamPlacesIfEmpty() {
         val dao = savedPlaceDao()
