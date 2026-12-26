@@ -151,19 +151,15 @@ class VietnamRouteReplayEngine(
         val card = RenderedWatchTextCard(
             title = title,
             bodyLines = listOf(
-                "🛣️ [GM+WZ] $street",
-                "🟥📸 CAM 50 • 300m",
-                "⬛🟥🟦🟦➡️",
-                "⬛🟨🟦⬛⬛",
-                "⬛⬛🔵⬛⬛",
-                "⭕50 🔵29km/h",
-                "🟢32ph │ 15km │ 16:22"
+                "[GM+WZ] $street",
+                "📸 Cam 50 • 300m",
+                "29/50 km/h • 32 ph • 16:22"
             ),
             scenario = WatchCardScenario.STANDARD_MANEUVER,
             priority = DispatchPriority.PREEMPT_IMMEDIATE
         )
         val ok = watchDispatcher.dispatchToWatch(card, shouldVibrate = true, isSilentRestore = false)
-        appendLog(LabLogTag.WATCH, "Fire Chroma test card ok=$ok latency=${watchDispatcher.lastDispatchLatencyMs.value}ms")
+        appendLog(LabLogTag.WATCH, "Fire clean watch card ok=$ok latency=${watchDispatcher.lastDispatchLatencyMs.value}ms")
         return ok
     }
 

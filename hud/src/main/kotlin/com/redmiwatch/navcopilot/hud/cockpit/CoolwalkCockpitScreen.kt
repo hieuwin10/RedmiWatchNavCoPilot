@@ -170,7 +170,8 @@ fun CoolwalkCockpitScreen(
     onLaunchGeminiDestination: (String) -> Unit = {},
     onDeleteRideTrack: (Long) -> Unit = {},
     onGenerateWatchRasterPreview: () -> Unit = {},
-    onSelectWatchRotation: (WatchDisplayRotation) -> Unit = { onCycleWatchRotation() }
+    onSelectWatchRotation: (WatchDisplayRotation) -> Unit = { onCycleWatchRotation() },
+    onSelectWatchColorMode: (WatchMapColorMode) -> Unit = { onCycleWatchColorMode() }
 ) {
     val palette = LocalCoolwalkPalette.current
     val cameraController = remember { BearingLocked3DCameraController() }
@@ -359,6 +360,7 @@ fun CoolwalkCockpitScreen(
                                 layer2PreviewPngBytes = layer2PreviewPngBytes,
                                 collapseLabControlsByDefault = false,
                                 onCycleWatchColorMode = onCycleWatchColorMode,
+                                onSelectWatchColorMode = onSelectWatchColorMode,
                                 onCycleWatchRotation = onCycleWatchRotation,
                                 onSelectWatchRotation = onSelectWatchRotation,
                                 onToggleLabBypass = onToggleLabBypass,
@@ -483,6 +485,7 @@ fun CoolwalkCockpitScreen(
                                     layer2PreviewPngBytes = layer2PreviewPngBytes,
                                     collapseLabControlsByDefault = true,
                                     onCycleWatchColorMode = onCycleWatchColorMode,
+                                onSelectWatchColorMode = onSelectWatchColorMode,
                                     onCycleWatchRotation = onCycleWatchRotation,
                                 onSelectWatchRotation = onSelectWatchRotation,
                                     onToggleLabBypass = onToggleLabBypass,
@@ -654,6 +657,7 @@ fun CoolwalkCockpitScreen(
                                 layer2PreviewPngBytes = layer2PreviewPngBytes,
                                 collapseLabControlsByDefault = true,
                                 onCycleWatchColorMode = onCycleWatchColorMode,
+                                onSelectWatchColorMode = onSelectWatchColorMode,
                                 onCycleWatchRotation = onCycleWatchRotation,
                                 onSelectWatchRotation = onSelectWatchRotation,
                                 onToggleLabBypass = onToggleLabBypass,
@@ -1709,6 +1713,7 @@ private fun WatchTwinAndGatekeeperCard(
     layer2PreviewPngBytes: ByteArray?,
     collapseLabControlsByDefault: Boolean,
     onCycleWatchColorMode: () -> Unit,
+    onSelectWatchColorMode: (WatchMapColorMode) -> Unit,
     onCycleWatchRotation: () -> Unit,
     onSelectWatchRotation: (WatchDisplayRotation) -> Unit,
     onToggleLabBypass: (Boolean) -> Unit,
@@ -1752,6 +1757,32 @@ private fun WatchTwinAndGatekeeperCard(
                 onTapRotateWatch = onCycleWatchRotation
             )
 
+            // Clean 2-mode watch UI selector (zero emoji-grid / zero ASCII)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    WatchMapColorMode.FULL_COLOR_RASTER_410X502 to "🗺️ Bản đồ 410×502",
+                    WatchMapColorMode.CHROMATIC_EMOJI_GNAVI to "🔔 Thông báo gọn"
+                ).forEach { (mode, label) ->
+                    val selected = if (mode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
+                        watchMapColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502
+                    } else {
+                        watchMapColorMode != WatchMapColorMode.FULL_COLOR_RASTER_410X502
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) palette.routePolyline else palette.streetPillBg)
+                            .clickable { onSelectWatchColorMode(mode) }
+                            .padding(horizontal = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(label, color = Color.White, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                }
+            }
+
             // Direct 4-way watch rotation selector [0° | 90° | 180° | 270°]
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 WatchDisplayRotation.entries.forEach { rot ->
@@ -1761,36 +1792,18 @@ private fun WatchTwinAndGatekeeperCard(
                             .weight(1f)
                             .heightIn(min = 40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) palette.routePolyline else palette.streetPillBg)
+                            .background(if (selected) palette.etaAccentGreen else palette.streetPillBg)
                             .clickable { onSelectWatchRotation(rot) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "${rot.degrees}°",
-                            color = Color.White,
+                            color = if (selected) Color.Black else Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
-                }
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedButton(
-                    onClick = onCycleWatchColorMode,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 44.dp)
-                ) {
-                    Text(
-                        text = when (watchMapColorMode) {
-                            WatchMapColorMode.CHROMATIC_EMOJI_GNAVI -> "Chế độ: Chroma"
-                            WatchMapColorMode.MONO_TACTICAL_ASCII -> "Chế độ: ASCII"
-                            WatchMapColorMode.FULL_COLOR_RASTER_410X502 -> "Chế độ: Raster"
-                        },
-                        color = Color.White,
-                        fontSize = 11.sp
-                    )
                 }
             }
 
@@ -1812,13 +1825,19 @@ private fun WatchTwinAndGatekeeperCard(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.routePolyline),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Start", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("Start", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+                Button(
+                    onClick = onGenerateWatchRasterPreview,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00695C)),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1.25f).heightIn(min = 48.dp)
+                ) { Text("⌚ Gửi Map", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
                 Button(
                     onClick = onStopRide,
                     colors = ButtonDefaults.buttonColors(containerColor = palette.speedBubbleOverspeed),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("0% Pin", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("0% Pin", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             }
 
             Row(

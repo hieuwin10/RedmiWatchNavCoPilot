@@ -142,7 +142,7 @@ object PermissionDoctorEngine {
                 whyNeededVi = "Bật 'RedmiWatch Nav CoPilot' & TẮT 'Chỉ nhận khi khóa màn hình'.",
                 status = if (env.isMiFitnessConfirmed) CheckStatus.PASS else CheckStatus.MANUAL_CONFIRM,
                 mandatory = true,
-                detailText = if (env.isMiFitnessConfirmed) "Đã xác nhận thấy thẻ Gnavi Chroma trên đồng hồ" else "Bấm test thẻ để xác nhận",
+                detailText = if (env.isMiFitnessConfirmed) "Đã xác nhận thấy thẻ thông báo gọn trên đồng hồ" else "Bấm test thẻ để xác nhận",
                 actionLabel = "Mở Mi Fitness",
                 secondaryActionLabel = if (env.isMiFitnessConfirmed) "Đặt lại" else "Đã thấy thẻ"
             ),

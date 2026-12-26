@@ -102,7 +102,7 @@ class UserSettingsDataStore(private val context: Context) {
     val watchMapColorMode: Flow<WatchMapColorMode> = context.navCoPilotDataStore.data.map { prefs ->
         val raw = prefs[KEY_WATCH_MAP_COLOR_MODE]
         WatchMapColorMode.entries.firstOrNull { it.name == raw }
-            ?: WatchMapColorMode.CHROMATIC_EMOJI_GNAVI
+            ?: WatchMapColorMode.FULL_COLOR_RASTER_410X502
     }
 
     val watchDisplayRotation: Flow<WatchDisplayRotation> = context.navCoPilotDataStore.data.map { prefs ->

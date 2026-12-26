@@ -6,14 +6,13 @@ import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.RenderedWatchTextCard
 import com.redmiwatch.navcopilot.core.model.TacticalNavSnapshot
 import com.redmiwatch.navcopilot.core.model.WatchCardScenario
-import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import com.redmiwatch.navcopilot.core.model.WatchFontProfile
 import com.redmiwatch.navcopilot.core.model.WatchMapColorMode
 
 /**
- * Layer 1 Chromatic Gnavi x Waze Mod notification card renderer for 100% Stock Mi Fitness (<0.2s).
- * Automatically delegates to TacticalUnicodeMapRenderer for MONO_TACTICAL_ASCII, GEMINI_ANSWER,
- * or when color block emojis are disabled by GlyphFallbackCalibrator.
+ * Layer 1 clean minimal notification card renderer for 100% Stock Mi Fitness (<0.2s).
+ * Emits crisp 3-4 line glanceable text cards with ZERO emoji square grids (no ⬛🟦🟨🟥🟩).
+ * Delegates GEMINI_ANSWER and MONO_TACTICAL_ASCII (or disabled color-block profile) to monoRenderer.
  */
 class ChromaticGnaviNotificationRenderer(
     private val glyphs: GlyphFallbackRegistry = GlyphFallbackRegistry(),
@@ -40,38 +39,50 @@ class ChromaticGnaviNotificationRenderer(
         val dist = monoRenderer.formatDistance(snapshot.distanceToTurnMeters)
         val (baseArrow, turnLabel) = resolveGnaviTurnHeader(snapshot.maneuver)
         val arrow = monoRenderer.rotateArrowToken(baseArrow, snapshot.watchDisplayRotation)
+        val limit = snapshot.speedLimitKmh ?: 50
         val title = when (snapshot.scenario) {
             WatchCardScenario.WAZE_HAZARD_PREEMPT -> snapshot.wazeHazard?.let { hz ->
                 "🚨${hazardEmoji(hz.type)} ${hz.titleVi} • ${monoRenderer.formatDistance(hz.distanceMeters)}"
             } ?: "$arrow $dist • $turnLabel"
-            WatchCardScenario.OVERSPEED_WARNING -> "🚨⚠️ QUÁ TỐC ĐỘ! ${snapshot.currentSpeedKmh}/${snapshot.speedLimitKmh ?: 50}"
+            WatchCardScenario.OVERSPEED_WARNING -> "🚨 QUÁ TỐC ĐỘ! ${snapshot.currentSpeedKmh}/$limit km/h"
             else -> "$arrow $dist • $turnLabel"
         }
 
         val lines = mutableListOf<String>()
 
-        // Tier 1: Street pill + source mode badge
+        // Line 1: Clean source badge + street name
         val street = monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Đang dẫn đường" }
-        lines += "🛣️ [${snapshot.sourceMode.shortBadge}] $street"
+        lines += "[${snapshot.sourceMode.shortBadge}] $street"
 
-        // Tier 2: Waze Mod slide-down hazard ribbon or average speed zone
+        // Line 2 (optional): Waze hazard or average speed zone ribbon without square blocks
         val hazardRibbon = buildWazeRibbon(snapshot)
         if (hazardRibbon != null) {
             lines += hazardRibbon
         } else {
             snapshot.averageSpeedZone?.let { avg ->
-                lines += "🟨AVG ${avg.recommendedSpeedKmh}km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
+                lines += "AVG ${avg.recommendedSpeedKmh} km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
             }
         }
 
-        // Tier 3: 3x5 chromatic mini-map grid (with orientation compensation)
-        lines += rotateChromaticGrid(buildChromaticMiniMapGrid(snapshot), snapshot.watchDisplayRotation)
-
-        // Tier 4: Speed limit circle + live speed bubble
-        lines += formatChromaticSpeedLine(snapshot)
-
-        // Tier 5: Gnavi 3-column footer
-        lines += "🟢${snapshot.remainingMinutesLabel} │ ${snapshot.remainingDistanceLabel} │ ${snapshot.etaText}"
+        // Line 3: Compact speed + ETA telemetry
+        val isOver = snapshot.currentSpeedKmh > limit
+        val minSuffix = snapshot.speedMinKmh?.let { " (min $it)" }.orEmpty()
+        val speedPart = "${snapshot.currentSpeedKmh}/$limit km/h${if (isOver) "!" else ""}$minSuffix"
+        val telemetryLine = "$speedPart • ${snapshot.remainingMinutesLabel} • ${snapshot.etaText}"
+        val distLabel = snapshot.remainingDistanceLabel.trim()
+        val withDist = if (distLabel.isNotBlank() && distLabel != "-- km") {
+            "$telemetryLine • $distLabel"
+        } else {
+            telemetryLine
+        }
+        if (lineCalc.measureVirtualPx(withDist) <= profile.maxLineVirtualPx) {
+            lines += withDist
+        } else {
+            lines += telemetryLine
+            if (distLabel.isNotBlank() && distLabel != "-- km") {
+                lines += "Còn lại: $distLabel"
+            }
+        }
 
         val fitted = lines.take(profile.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, profile), profile.maxLineVirtualPx)
@@ -88,24 +99,21 @@ class ChromaticGnaviNotificationRenderer(
 
     private fun renderFreeDriveRadarCard(snapshot: TacticalNavSnapshot, profile: WatchFontProfile): RenderedWatchTextCard {
         val hazardRibbon = buildWazeRibbon(snapshot)
+        val limit = snapshot.speedLimitKmh ?: 50
         val title = if (hazardRibbon != null) {
             "🚨 ${snapshot.wazeHazard?.titleVi ?: "RADAR"} • ${monoRenderer.formatDistance(snapshot.wazeHazard?.distanceMeters ?: 0)}"
         } else {
-            "🟢 RADAR TỰ DO • ${snapshot.currentSpeedKmh}km/h"
+            "RADAR TỰ DO • ${snapshot.currentSpeedKmh} km/h"
         }
 
         val lines = mutableListOf<String>()
-        lines += "🛣️ ${monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Đang quét đường" }}"
-        if (hazardRibbon != null) {
-            lines += hazardRibbon
-        } else {
-            lines += "🟩 Đường thoáng • Không có cảnh báo"
-        }
+        lines += monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Đang quét đường" }
+        lines += hazardRibbon ?: "Đường thoáng • Không có cảnh báo"
         snapshot.averageSpeedZone?.let { avg ->
-            lines += "🟨AVG ${avg.recommendedSpeedKmh}km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
+            lines += "AVG ${avg.recommendedSpeedKmh} km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
         }
-        lines += formatChromaticSpeedLine(snapshot)
-        lines += "🟢RADAR │ ${snapshot.gpsTimeText} │ ${snapshot.watchDisplayRotation.degrees}°"
+        val isOver = snapshot.currentSpeedKmh > limit
+        lines += "${snapshot.currentSpeedKmh}/$limit km/h${if (isOver) "!" else ""} • ${snapshot.gpsTimeText} • ${snapshot.watchDisplayRotation.degrees}°"
 
         return RenderedWatchTextCard(
             title = lineCalc.fitSingleLine(glyphs.sanitizeCustomString(title, profile), 330),
@@ -118,16 +126,17 @@ class ChromaticGnaviNotificationRenderer(
     }
 
     private fun renderManualSpeedoCard(snapshot: TacticalNavSnapshot, profile: WatchFontProfile): RenderedWatchTextCard {
+        val limit = snapshot.speedLimitKmh ?: 50
+        val isOver = snapshot.currentSpeedKmh > limit
         val lines = listOf(
-            "🛣️ [GPS] Tốc độ thủ công",
-            formatChromaticSpeedLine(snapshot),
-            "⬛⬛🔵⬛⬛",
-            "🟢${snapshot.gpsTimeText} │ Giới hạn ${snapshot.speedLimitKmh ?: 50}"
+            "[GPS] Tốc độ thủ công",
+            "${snapshot.currentSpeedKmh}/$limit km/h${if (isOver) "!" else ""} • GPS",
+            "${snapshot.gpsTimeText} • Giới hạn $limit km/h"
         ).take(profile.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, profile), profile.maxLineVirtualPx)
         }
         return RenderedWatchTextCard(
-            title = lineCalc.fitSingleLine("🔵 ${snapshot.currentSpeedKmh} km/h • GPS", 330),
+            title = lineCalc.fitSingleLine("${snapshot.currentSpeedKmh}/$limit km/h • GPS", 330),
             bodyLines = lines,
             scenario = WatchCardScenario.MANUAL_SPEEDO,
             priority = snapshot.priority
@@ -136,10 +145,9 @@ class ChromaticGnaviNotificationRenderer(
 
     private fun renderArrivalCard(snapshot: TacticalNavSnapshot, profile: WatchFontProfile): RenderedWatchTextCard {
         val lines = listOf(
-            "🛣️ ${monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Điểm đến" }}",
-            "🟩🟩🟩🟩🟩",
-            "🟢 Đã hoàn tất chuyến đi (${snapshot.etaText})",
-            "⬛ Tự ngủ 0% pin sau 5s"
+            monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Điểm đến" },
+            "Đã hoàn tất chuyến đi (${snapshot.etaText})",
+            "Tự ngủ 0% pin sau 5s"
         ).take(profile.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, profile), profile.maxLineVirtualPx)
         }
@@ -151,108 +159,47 @@ class ChromaticGnaviNotificationRenderer(
         )
     }
 
-    private fun formatChromaticSpeedLine(snapshot: TacticalNavSnapshot): String {
-        val limitBadge = snapshot.speedLimitKmh?.let { "⭕$it " }.orEmpty()
-        val minBadge = snapshot.speedMinKmh?.let { " (min $it)" }.orEmpty()
-        val isOver = snapshot.speedLimitKmh != null && snapshot.currentSpeedKmh > snapshot.speedLimitKmh!!
-        val speedBubble = if (isOver) "🟥${snapshot.currentSpeedKmh}km/h!" else "🔵${snapshot.currentSpeedKmh}km/h"
-        return "$limitBadge$speedBubble$minBadge"
-    }
-
     private fun buildWazeRibbon(s: TacticalNavSnapshot): String? {
         s.wazeHazard?.let { hz ->
             val badge = when (hz.type) {
                 HazardType.SPEED_CAMERA, HazardType.RED_LIGHT_CAMERA ->
-                    "🟥📸 CAM ${hz.speedLimitKmh ?: ""}".trim()
-                HazardType.POLICE_TRAP -> "🟥🚓 CẢNH SÁT"
-                HazardType.OVERSPEED_LIMIT -> "🟥⚠️ QUÁ TỐC ĐỘ"
-                HazardType.ACCIDENT -> "🟧💥 TAI NẠN"
-                HazardType.POTHOLE_ROAD_HAZARD -> "🟨⚠️ Ổ GÀ/VẬT CẢN"
-                HazardType.STOPPED_VEHICLE -> "🟧🚙 XE DỪNG"
+                    "📸 Cam ${hz.speedLimitKmh ?: ""}".trim()
+                HazardType.POLICE_TRAP -> "🚓 Cảnh sát"
+                HazardType.OVERSPEED_LIMIT -> "⚠️ Quá tốc độ"
+                HazardType.ACCIDENT -> "💥 Tai nạn"
+                HazardType.POTHOLE_ROAD_HAZARD -> "⚠️ Ổ gà/Vật cản"
+                HazardType.STOPPED_VEHICLE -> "🚙 Xe dừng"
                 HazardType.HEAVY_TRAFFIC -> {
                     val delay = if (hz.jamDelayMinutes > 0) " +${hz.jamDelayMinutes}p" else ""
-                    "🟧🚗 KẸT XE$delay"
+                    "🚗 Kẹt xe$delay"
                 }
-                HazardType.RAILROAD_OR_TOLL -> "🟨🚧 TRẠM/ĐƯỜNG SẮT"
-                HazardType.UNKNOWN_HAZARD -> "🟨⚠️ CẢNH BÁO"
+                HazardType.RAILROAD_OR_TOLL -> "🚧 Trạm/Đường sắt"
+                HazardType.UNKNOWN_HAZARD -> "⚠️ Cảnh báo"
             }
             return "$badge • ${monoRenderer.formatDistance(hz.distanceMeters)}"
         }
         if (s.scenario == WatchCardScenario.OVERSPEED_WARNING && s.speedLimitKmh != null) {
-            return "🟥⚠️ QUÁ TỐC ĐỘ ${s.currentSpeedKmh}/${s.speedLimitKmh}"
+            return "⚠️ Quá tốc độ ${s.currentSpeedKmh}/${s.speedLimitKmh} km/h"
         }
         return null
     }
 
-    private fun buildChromaticMiniMapGrid(s: TacticalNavSnapshot): List<List<String>> {
-        val hazardDot = if (s.wazeHazard != null) "🟥" else "🟨"
-        return when (s.maneuver) {
-            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.SLIGHT_RIGHT -> listOf(
-                listOf("⬛", hazardDot, "🟦", "🟦", "➡️"),
-                listOf("⬛", "🟨", "🟦", "⬛", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.SLIGHT_LEFT -> listOf(
-                listOf("⬅️", "🟦", "🟦", hazardDot, "⬛"),
-                listOf("⬛", "⬛", "🟦", "🟨", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-            ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
-            ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
-            ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> listOf(
-                listOf("⬛", "🟨", "🟦", "🟨", "⬛"),
-                listOf("⬛", "🟦", "🟩", "🟦", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-            ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> listOf(
-                listOf("⬛", "🟨", "⬛", "🟦", "↗️"),
-                listOf("⬛", "⬛", "🟨", "🟦", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-            ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> listOf(
-                listOf("↖️", "🟦", "⬛", "🟨", "⬛"),
-                listOf("⬛", "🟦", "🟨", "⬛", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-            else -> listOf(
-                listOf("⬛", "🟨", "🟦", hazardDot, "⬛"),
-                listOf("⬛", "🟨", "🟦", "⬛", "⬛"),
-                listOf("⬛", "⬛", "🔵", "⬛", "⬛")
-            )
-        }
-    }
-
-    /**
-     * Applies Watch Orientation Vector Compensation to the chromatic mini-map grid:
-     * 180° flips both axes; 90°/270° rotate directional arrows while keeping the grid compact (3 rows).
-     */
-    private fun rotateChromaticGrid(grid: List<List<String>>, rotation: WatchDisplayRotation): List<String> =
-        when (rotation) {
-            WatchDisplayRotation.DEG_0 -> grid.map { it.joinToString("") }
-            WatchDisplayRotation.DEG_180 -> grid.reversed().map { row ->
-                row.reversed().joinToString("") { monoRenderer.rotateArrowToken(it, rotation) }
-            }
-            WatchDisplayRotation.DEG_90, WatchDisplayRotation.DEG_270 -> grid.map { row ->
-                row.joinToString("") { monoRenderer.rotateArrowToken(it, rotation) }
-            }
-        }
-
     private fun resolveGnaviTurnHeader(m: ManeuverType): Pair<String, String> = when (m) {
-        ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> "➡️" to "Rẽ phải"
-        ManeuverType.SLIGHT_RIGHT -> "↗️" to "Chếch phải"
-        ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> "⬅️" to "Rẽ trái"
-        ManeuverType.SLIGHT_LEFT -> "↖️" to "Chếch trái"
+        ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> "↱" to "Rẽ phải"
+        ManeuverType.SLIGHT_RIGHT -> "↗" to "Chếch phải"
+        ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> "↰" to "Rẽ trái"
+        ManeuverType.SLIGHT_LEFT -> "↖" to "Chếch trái"
         ManeuverType.ROUNDABOUT_EXIT_1 -> "🔄" to "Vòng xuyến Ra 1"
         ManeuverType.ROUNDABOUT_EXIT_2 -> "🔄" to "Vòng xuyến Ra 2"
         ManeuverType.ROUNDABOUT_EXIT_3 -> "🔄" to "Vòng xuyến Ra 3"
         ManeuverType.ROUNDABOUT_EXIT_4 -> "🔄" to "Vòng xuyến Ra 4"
         ManeuverType.ROUNDABOUT_EXIT_5 -> "🔄" to "Vòng xuyến Ra 5"
         ManeuverType.ROUNDABOUT_GENERIC -> "🔄" to "Vòng xuyến"
-        ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT -> "↗️" to "Tách nhánh phải"
-        ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT -> "↖️" to "Tách nhánh trái"
-        ManeuverType.MERGE_RIGHT -> "↗️" to "Nhập làn phải"
-        ManeuverType.MERGE_LEFT -> "↖️" to "Nhập làn trái"
-        ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "↩️" to "Quay đầu"
+        ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT -> "↗" to "Tách nhánh phải"
+        ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT -> "↖" to "Tách nhánh trái"
+        ManeuverType.MERGE_RIGHT -> "↗" to "Nhập làn phải"
+        ManeuverType.MERGE_LEFT -> "↖" to "Nhập làn trái"
+        ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "↩" to "Quay đầu"
         ManeuverType.DESTINATION_ARRIVED -> "🏁" to "Đã đến đích"
         ManeuverType.REROUTING -> "🔄" to "Tính lại tuyến"
         ManeuverType.STRAIGHT, ManeuverType.UNKNOWN -> "⬆️" to "Đi thẳng"

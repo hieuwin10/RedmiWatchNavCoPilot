@@ -441,6 +441,11 @@ class MainActivity : ComponentActivity() {
                 scope.launch { app.userSettingsDataStore.setWatchDisplayRotation(rot) }
             }
 
+            val setWatchColorMode: (WatchMapColorMode) -> Unit = { mode ->
+                app.orchestrationBus.setWatchMapColorMode(mode)
+                scope.launch { app.userSettingsDataStore.setWatchMapColorMode(mode) }
+            }
+
             LaunchedEffect(watchColorMode, watchDisplayRotation, watchFontProfile) {
                 val baseSnap = app.watchOutputEventConsumer.latestSnapshot.value
                     ?: if (latestRenderedCard != null) buildWatchSnapshotForRaster() else null
@@ -560,7 +565,7 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { app.database.rideTrackDao().deleteById(trackId) }
                             },
                             onGenerateWatchRasterPreview = {
-                                scope.launch { renderLayer2Async(false) }
+                                scope.launch { renderLayer2Async(true) }
                             },
                             onSelectTab = { tab ->
                                 app.orchestrationBus.dispatch(OrchestratorCommand.SwitchCockpitTab(tab))
@@ -590,11 +595,14 @@ class MainActivity : ComponentActivity() {
                                 app.gatekeeper.refreshBluetoothState()
                             },
                             onCycleWatchColorMode = {
-                                val modes = WatchMapColorMode.entries
-                                val next = modes[(modes.indexOf(watchColorMode) + 1) % modes.size]
-                                app.orchestrationBus.setWatchMapColorMode(next)
-                                scope.launch { app.userSettingsDataStore.setWatchMapColorMode(next) }
+                                val next = if (watchColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
+                                    WatchMapColorMode.CHROMATIC_EMOJI_GNAVI
+                                } else {
+                                    WatchMapColorMode.FULL_COLOR_RASTER_410X502
+                                }
+                                setWatchColorMode(next)
                             },
+                            onSelectWatchColorMode = setWatchColorMode,
                             onCycleWatchRotation = {
                                 val rots = WatchDisplayRotation.entries
                                 val next = rots[(rots.indexOf(watchDisplayRotation) + 1) % rots.size]
@@ -719,13 +727,9 @@ class MainActivity : ComponentActivity() {
                                     val testCard = RenderedWatchTextCard(
                                         title = "↱ 487m • Rẽ phải",
                                         bodyLines = listOf(
-                                            "🛣️ [GM+WZ] Võ Văn Kiệt",
-                                            "🟥📸 CAM 50 • 300m",
-                                            "⬛🟥🟦🟦➡️",
-                                            "⬛🟨🟦⬛⬛",
-                                            "⬛⬛🔵⬛⬛",
-                                            "⭕50 🔵29km/h",
-                                            "🟢32ph │ 15km │ 16:22"
+                                            "[GM+WZ] Võ Văn Kiệt",
+                                            "📸 Cam 50 • 300m",
+                                            "29/50 km/h • 32 ph • 16:22"
                                         ),
                                         scenario = WatchCardScenario.STANDARD_MANEUVER,
                                         priority = DispatchPriority.PREEMPT_IMMEDIATE
@@ -736,7 +740,7 @@ class MainActivity : ComponentActivity() {
                                         isSilentRestore = false
                                     )
                                     doctorStatusToast = if (ok) {
-                                        "Đã đẩy thẻ Chroma test sang Mi Fitness (${app.watchNotificationDispatcher.lastDispatchLatencyMs.value}ms)"
+                                        "Đã đẩy thẻ test gọn sang Mi Fitness (${app.watchNotificationDispatcher.lastDispatchLatencyMs.value}ms)"
                                     } else {
                                         "Chưa đẩy được: hãy bật Lab Bypass hoặc kết nối đồng hồ & cấp POST_NOTIFICATIONS"
                                     }

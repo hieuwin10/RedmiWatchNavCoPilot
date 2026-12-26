@@ -306,16 +306,26 @@ class TacticalUnicodeMapRenderer(
     /** Watch Orientation Vector Compensation for 0° / 90° / 180° / 270° wrist angles. */
     fun rotateArrowToken(token: String, rotation: WatchDisplayRotation): String {
         if (rotation == WatchDisplayRotation.DEG_0) return token
-        val ring = listOf("⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️")
-        val idx = ring.indexOf(token)
-        if (idx < 0) return token
-        val steps = when (rotation) {
+        val steps8 = when (rotation) {
             WatchDisplayRotation.DEG_0 -> 0
             WatchDisplayRotation.DEG_90 -> 2
             WatchDisplayRotation.DEG_180 -> 4
             WatchDisplayRotation.DEG_270 -> 6
         }
-        return ring[(idx + steps) % ring.size]
+        val emojiRing = listOf("⬆️", "↗️", "➡️", "↘️", "⬇️", "↙️", "⬅️", "↖️")
+        val emojiIdx = emojiRing.indexOf(token)
+        if (emojiIdx >= 0) return emojiRing[(emojiIdx + steps8) % emojiRing.size]
+
+        val unicodeRing = listOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
+        val unicodeIdx = unicodeRing.indexOf(token)
+        if (unicodeIdx >= 0) return unicodeRing[(unicodeIdx + steps8) % unicodeRing.size]
+
+        val steps4 = steps8 / 2
+        val cornerRing = listOf("↱", "↴", "↲", "↰")
+        val cornerIdx = cornerRing.indexOf(token)
+        if (cornerIdx >= 0) return cornerRing[(cornerIdx + steps4) % cornerRing.size]
+
+        return token
     }
 
     private fun hazardIconAscii(type: HazardType): String = when (type) {

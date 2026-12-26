@@ -40,7 +40,7 @@ class CrossAppOrchestrationBusImpl : CrossAppOrchestrationBus {
     private val _externalMediaState = MutableStateFlow<ExternalMediaState?>(null)
     override val externalMediaState: StateFlow<ExternalMediaState?> = _externalMediaState.asStateFlow()
 
-    private val _watchMapColorMode = MutableStateFlow(WatchMapColorMode.CHROMATIC_EMOJI_GNAVI)
+    private val _watchMapColorMode = MutableStateFlow(WatchMapColorMode.FULL_COLOR_RASTER_410X502)
     override val watchMapColorMode: StateFlow<WatchMapColorMode> = _watchMapColorMode.asStateFlow()
 
     private val _watchDisplayRotation = MutableStateFlow(WatchDisplayRotation.DEG_0)

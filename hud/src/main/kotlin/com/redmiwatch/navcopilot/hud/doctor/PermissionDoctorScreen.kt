@@ -163,7 +163,7 @@ fun PermissionDoctorScreen(
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.weight(1f).heightIn(min = 52.dp)
             ) {
-                Text("🔥 Bắn thẻ Gnavi Chroma", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text("🔔 Bắn thẻ test gọn sang đồng hồ", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }
             OutlinedButton(
                 onClick = { clipboard.setText(AnnotatedString(diagnosticJson)) },

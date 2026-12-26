@@ -317,8 +317,15 @@ fun UsbBenchLabScreen(
                     Text("3. WATCH GLYPH & COLOR CALIBRATOR", color = green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        WatchMapColorMode.entries.forEach { mode ->
-                            val selected = watchColorMode == mode
+                        listOf(
+                            WatchMapColorMode.FULL_COLOR_RASTER_410X502 to "🗺️ Bản đồ 410×502",
+                            WatchMapColorMode.CHROMATIC_EMOJI_GNAVI to "🔔 Thông báo gọn"
+                        ).forEach { (mode, label) ->
+                            val selected = if (mode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
+                                watchColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502
+                            } else {
+                                watchColorMode != WatchMapColorMode.FULL_COLOR_RASTER_410X502
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -326,18 +333,15 @@ fun UsbBenchLabScreen(
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (selected) blue else pillBg)
                                     .clickable { onSelectColorMode(mode) }
-                                    .padding(horizontal = 4.dp),
+                                    .padding(horizontal = 6.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = when (mode) {
-                                        WatchMapColorMode.CHROMATIC_EMOJI_GNAVI -> "Chroma"
-                                        WatchMapColorMode.MONO_TACTICAL_ASCII -> "ASCII"
-                                        WatchMapColorMode.FULL_COLOR_RASTER_410X502 -> "Raster"
-                                    },
+                                    text = label,
                                     color = Color.White,
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
                                 )
                             }
                         }

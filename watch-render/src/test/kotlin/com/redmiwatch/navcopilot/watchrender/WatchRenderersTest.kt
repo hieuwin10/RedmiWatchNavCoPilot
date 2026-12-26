@@ -58,11 +58,17 @@ class WatchRenderersTest {
         val card = chromatic.render(hazardSnap)
         assertTrue(card.title.contains("PHẠT NGUỘI"))
         assertTrue(card.fullBigText.contains("[GM+WZ]"))
-        assertTrue(card.fullBigText.contains("🟦") || card.fullBigText.contains("🟥"))
+        assertTrue(card.fullBigText.contains("km/h"))
+        listOf("⬛", "🟦", "🟨", "🟥", "🟩").forEach { block ->
+            assertFalse("Unexpected emoji block $block in ${card.fullBigText}", card.fullBigText.contains(block))
+        }
 
         val avgSnap = baseSnapshot()
         val avgCard = chromatic.render(avgSnap)
         assertTrue(avgCard.fullBigText.contains("AVG 48"))
+        listOf("⬛", "🟦", "🟨", "🟥", "🟩").forEach { block ->
+            assertFalse("Unexpected emoji block $block in ${avgCard.fullBigText}", avgCard.fullBigText.contains(block))
+        }
     }
 
     @Test

@@ -286,6 +286,20 @@ class GnaviWazeWatchRasterRenderer {
         val anchorX = if (width == WATCH_WIDTH) RIDER_ANCHOR_X else width / 2f
         val anchorY = if (height == WATCH_HEIGHT) RIDER_ANCHOR_Y else height * 0.62f
 
+        // Subtle urban park patch & river curve behind roads
+        val parkColor = if (isNightMode) Color.parseColor("#102A24") else Color.parseColor("#D9F2E1")
+        val waterColor = if (isNightMode) Color.parseColor("#0F243B") else Color.parseColor("#CBE4FB")
+        canvas.drawRoundRect(
+            RectF(width * 0.66f, height * 0.44f, width * 0.96f, height * 0.68f),
+            26f, 26f, fillPaint(parkColor)
+        )
+        val riverPath = Path().apply {
+            moveTo(0f, height * 0.78f)
+            quadTo(width * 0.35f, height * 0.72f, width * 0.65f, height * 0.86f)
+            lineTo(width.toFloat(), height * 0.82f)
+        }
+        canvas.drawPath(riverPath, strokePaint(waterColor, 26f))
+
         val minorPaint = strokePaint(minorRoadColor, 10f)
         val majorBorderPaint = strokePaint(majorBorderColor, 20f)
         val majorFillPaint = strokePaint(majorRoadColor, 15f)
@@ -299,6 +313,7 @@ class GnaviWazeWatchRasterRenderer {
         }
         drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, routeOutlinePaint)
         drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, routeBluePaint)
+        drawRouteChevrons(canvas, geometry.routePolylineMeters, anchorX, anchorY)
 
         geometry.hazardPointMeters?.let { hp ->
             val hx = anchorX + hp.x * PIXELS_PER_METER
@@ -336,7 +351,8 @@ class GnaviWazeWatchRasterRenderer {
         canvas.drawCircle(gpsLeft + 18f, (gpsTop + gpsBottom) / 2f, 5f, fillPaint(Color.parseColor("#34A853")))
         canvas.drawText("${snapshot.gpsTimeText}  GPS", gpsLeft + 30f, (gpsTop + gpsBottom) / 2f + 5f, textPaint(Color.WHITE, 16f, true))
 
-        val cardPaint = fillPaint(Color.parseColor("#E01C1C20"))
+        val cardPaint = fillPaint(Color.parseColor("#E6161B24"))
+        val cardBorderPaint = strokePaint(Color.parseColor("#334155"), 1.5f)
         val distStr = if (snapshot.distanceToTurnMeters >= 1000) {
             String.format(Locale.US, "%.1f km", snapshot.distanceToTurnMeters / 1000f)
         } else {
@@ -349,19 +365,18 @@ class GnaviWazeWatchRasterRenderer {
         val sumTop: Float
         val sumBottom: Float
         if (isLandscape) {
-            // Zone 2: Left-weighted maneuver card (502x410) strictly above street pill and hazard banner
             val cardRight = width - 96f
-            canvas.drawRoundRect(RectF(12f, 34f, cardRight, 136f), 22f, 22f, cardPaint)
-            canvas.drawText(maneuverGlyph(snapshot.maneuver), 26f, 76f, textPaint(Color.WHITE, 36f, true))
+            val z2Rect = RectF(12f, 34f, cardRight, 136f)
+            canvas.drawRoundRect(z2Rect, 22f, 22f, cardPaint)
+            canvas.drawRoundRect(z2Rect, 22f, 22f, cardBorderPaint)
+            drawVectorManeuverArrow(canvas, snapshot.maneuver, 46f, 64f, 38f)
             canvas.drawText(distStr, 78f, 68f, textPaint(Color.WHITE, 28f, true))
             canvas.drawText(maneuverActionVi(snapshot.maneuver), 78f, 89f, textPaint(Color.parseColor("#CBD5E1"), 16f, false))
 
-            // Inset street pill strictly below action label
             canvas.drawRoundRect(RectF(22f, 98f, cardRight - 10f, 128f), 12f, 12f, fillPaint(Color.parseColor("#2A2B32")))
             val streetPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
             canvas.drawText(snapshot.primaryStreetName.take(26), (22f + cardRight - 10f) / 2f, 119f, streetPaint)
 
-            // Zone 2b: Slide-down Waze hazard pill
             snapshot.wazeHazard?.let { hz ->
                 canvas.drawRoundRect(RectF(12f, 140f, cardRight, 174f), 16f, 16f, fillPaint(Color.parseColor("#E6DC2626")))
                 val hzPaint = textPaint(Color.WHITE, 16f, true).apply { textAlign = Paint.Align.CENTER }
@@ -369,7 +384,6 @@ class GnaviWazeWatchRasterRenderer {
                 canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", (12f + cardRight) / 2f, 163f, hzPaint)
             }
 
-            // Zone 4: Speed limit + speed bubble on dedicated right column (zero overlap with Zone 2 or Zone 5)
             val speedX = width - 46f
             canvas.drawCircle(speedX, 66f, 24f, fillPaint(Color.WHITE))
             canvas.drawCircle(speedX, 66f, 22f, strokePaint(Color.parseColor("#E53935"), 5f))
@@ -383,19 +397,18 @@ class GnaviWazeWatchRasterRenderer {
             sumTop = height - 98f
             sumBottom = height - 46f
         } else {
-            // Zone 2: Portrait (410x502) dark translucent maneuver card
             val cardBottom = (height * 0.295f).coerceAtMost(148f)
-            canvas.drawRoundRect(RectF(14f, 40f, width - 14f, cardBottom), 26f, 26f, cardPaint)
-            canvas.drawText(maneuverGlyph(snapshot.maneuver), 34f, 88f, textPaint(Color.WHITE, 40f, true))
+            val z2Rect = RectF(14f, 40f, width - 14f, cardBottom)
+            canvas.drawRoundRect(z2Rect, 26f, 26f, cardPaint)
+            canvas.drawRoundRect(z2Rect, 26f, 26f, cardBorderPaint)
+            drawVectorManeuverArrow(canvas, snapshot.maneuver, 54f, 76f, 44f)
             canvas.drawText(distStr, 96f, 76f, textPaint(Color.WHITE, 30f, true))
             canvas.drawText(maneuverActionVi(snapshot.maneuver), 96f, 99f, textPaint(Color.parseColor("#CBD5E1"), 17f, false))
 
-            // Inset street pill
             canvas.drawRoundRect(RectF(26f, cardBottom - 40f, width - 26f, cardBottom - 8f), 14f, 14f, fillPaint(Color.parseColor("#2A2B32")))
             val streetPaint = textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER }
             canvas.drawText(snapshot.primaryStreetName.take(24), width / 2f, cardBottom - 17f, streetPaint)
 
-            // Zone 2b: Slide-down Waze hazard pill
             snapshot.wazeHazard?.let { hz ->
                 canvas.drawRoundRect(RectF(26f, cardBottom + 4f, width - 26f, cardBottom + 44f), 18f, 18f, fillPaint(Color.parseColor("#E6DC2626")))
                 val hzPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
@@ -403,7 +416,6 @@ class GnaviWazeWatchRasterRenderer {
                 canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", width / 2f, cardBottom + 30f, hzPaint)
             }
 
-            // Zone 4: Speed stack
             val limitY = height * 0.58f
             canvas.drawCircle(52f, limitY, 26f, fillPaint(Color.WHITE))
             canvas.drawCircle(52f, limitY, 24f, strokePaint(Color.parseColor("#E53935"), 5f))
@@ -418,8 +430,10 @@ class GnaviWazeWatchRasterRenderer {
             sumBottom = height - 50f
         }
 
-        // Zone 5: 3-col bottom summary card + progress gradient
-        canvas.drawRoundRect(RectF(14f, sumTop, width - 14f, sumBottom), 20f, 20f, cardPaint)
+        // Zone 5: 3-col bottom summary card + border + progress gradient
+        val z5Rect = RectF(14f, sumTop, width - 14f, sumBottom)
+        canvas.drawRoundRect(z5Rect, 20f, 20f, cardPaint)
+        canvas.drawRoundRect(z5Rect, 20f, 20f, cardBorderPaint)
         drawTripCol(canvas, width * 0.19f, sumTop, snapshot.remainingMinutesLabel, "Còn lại", Color.parseColor("#34A853"))
         drawTripCol(canvas, width * 0.50f, sumTop, snapshot.remainingDistanceLabel, "Quãng đường", Color.WHITE)
         drawTripCol(canvas, width * 0.81f, sumTop, snapshot.etaText, "Dự kiến", Color.WHITE)
@@ -565,18 +579,191 @@ class GnaviWazeWatchRasterRenderer {
         color = colorInt; textSize = sizePx; typeface = Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
-    private fun maneuverGlyph(m: ManeuverType): String = when (m) {
-        ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.SLIGHT_LEFT -> "↰"
-        ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.SLIGHT_RIGHT -> "↱"
-        ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> "↗"
-        ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> "↖"
-        ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "↩"
-        ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
-        ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
-        ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> "🔄"
-        ManeuverType.DESTINATION_ARRIVED -> "🏁"
-        ManeuverType.REROUTING -> "🔄"
-        ManeuverType.STRAIGHT, ManeuverType.UNKNOWN -> "⬆"
+    private fun drawRouteChevrons(
+        canvas: Canvas,
+        pts: List<LocalRoutePoint>,
+        anchorX: Float,
+        anchorY: Float
+    ) {
+        if (pts.size < 2) return
+        val paint = fillPaint(Color.WHITE)
+        for (i in 0 until pts.lastIndex) {
+            val x0 = anchorX + pts[i].x * PIXELS_PER_METER
+            val y0 = anchorY + pts[i].y * PIXELS_PER_METER
+            val x1 = anchorX + pts[i + 1].x * PIXELS_PER_METER
+            val y1 = anchorY + pts[i + 1].y * PIXELS_PER_METER
+            val segLen = kotlin.math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+            if (segLen < 42f) continue
+            val angleDeg = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
+            val count = (segLen / 56f).toInt().coerceIn(1, 3)
+            for (k in 1..count) {
+                val t = k.toFloat() / (count + 1)
+                val mx = x0 + (x1 - x0) * t
+                val my = y0 + (y1 - y0) * t
+                canvas.save()
+                canvas.rotate(angleDeg, mx, my)
+                val p = Path().apply {
+                    moveTo(mx + 6f, my)
+                    lineTo(mx - 4f, my - 5f)
+                    lineTo(mx - 1.5f, my)
+                    lineTo(mx - 4f, my + 5f)
+                    close()
+                }
+                canvas.drawPath(p, paint)
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun drawVectorManeuverArrow(
+        canvas: Canvas,
+        maneuver: ManeuverType,
+        cx: Float,
+        cy: Float,
+        boxSize: Float
+    ) {
+        val half = boxSize / 2f
+        val strokeW = (boxSize * 0.14f).coerceAtLeast(4f)
+        val mainStroke = strokePaint(Color.WHITE, strokeW)
+        val dimStroke = strokePaint(Color.argb(95, 255, 255, 255), strokeW * 0.72f)
+        val fill = fillPaint(Color.WHITE)
+        val left = cx - half
+        val top = cy - half
+
+        fun drawHead(tx: Float, ty: Float, angleDeg: Float, headLen: Float) {
+            canvas.save()
+            canvas.rotate(angleDeg, tx, ty)
+            val hp = Path().apply {
+                moveTo(tx, ty)
+                lineTo(tx - headLen * 1.25f, ty - headLen * 0.85f)
+                lineTo(tx - headLen * 1.25f, ty + headLen * 0.85f)
+                close()
+            }
+            canvas.drawPath(hp, fill)
+            canvas.restore()
+        }
+
+        when (maneuver) {
+            ManeuverType.STRAIGHT, ManeuverType.UNKNOWN -> {
+                canvas.drawLine(cx, top + boxSize * 0.86f, cx, top + boxSize * 0.24f, mainStroke)
+                drawHead(cx, top + boxSize * 0.12f, -90f, strokeW * 1.45f)
+            }
+            ManeuverType.TURN_RIGHT -> {
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.30f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.30f, top + boxSize * 0.44f)
+                    quadTo(left + boxSize * 0.30f, top + boxSize * 0.30f, left + boxSize * 0.46f, top + boxSize * 0.30f)
+                    lineTo(left + boxSize * 0.76f, top + boxSize * 0.30f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.88f, top + boxSize * 0.30f, 0f, strokeW * 1.4f)
+            }
+            ManeuverType.TURN_LEFT -> {
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.70f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.70f, top + boxSize * 0.44f)
+                    quadTo(left + boxSize * 0.70f, top + boxSize * 0.30f, left + boxSize * 0.54f, top + boxSize * 0.30f)
+                    lineTo(left + boxSize * 0.24f, top + boxSize * 0.30f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.12f, top + boxSize * 0.30f, 180f, strokeW * 1.4f)
+            }
+            ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> {
+                if (maneuver == ManeuverType.FORK_RIGHT || maneuver == ManeuverType.RAMP_RIGHT) {
+                    canvas.drawLine(cx, top + boxSize * 0.86f, left + boxSize * 0.32f, top + boxSize * 0.22f, dimStroke)
+                }
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.34f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.34f, top + boxSize * 0.56f)
+                    lineTo(left + boxSize * 0.70f, top + boxSize * 0.22f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.80f, top + boxSize * 0.14f, -45f, strokeW * 1.35f)
+            }
+            ManeuverType.SLIGHT_LEFT, ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> {
+                if (maneuver == ManeuverType.FORK_LEFT || maneuver == ManeuverType.RAMP_LEFT) {
+                    canvas.drawLine(cx, top + boxSize * 0.86f, left + boxSize * 0.68f, top + boxSize * 0.22f, dimStroke)
+                }
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.66f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.66f, top + boxSize * 0.56f)
+                    lineTo(left + boxSize * 0.30f, top + boxSize * 0.22f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.20f, top + boxSize * 0.14f, -135f, strokeW * 1.35f)
+            }
+            ManeuverType.SHARP_RIGHT -> {
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.28f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.28f, top + boxSize * 0.28f)
+                    lineTo(left + boxSize * 0.74f, top + boxSize * 0.56f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.84f, top + boxSize * 0.63f, 32f, strokeW * 1.35f)
+            }
+            ManeuverType.SHARP_LEFT -> {
+                val p = Path().apply {
+                    moveTo(left + boxSize * 0.72f, top + boxSize * 0.86f)
+                    lineTo(left + boxSize * 0.72f, top + boxSize * 0.28f)
+                    lineTo(left + boxSize * 0.26f, top + boxSize * 0.56f)
+                }
+                canvas.drawPath(p, mainStroke)
+                drawHead(left + boxSize * 0.16f, top + boxSize * 0.63f, 148f, strokeW * 1.35f)
+            }
+            ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> {
+                val dirLeft = maneuver == ManeuverType.U_TURN_LEFT
+                val startX = if (dirLeft) left + boxSize * 0.70f else left + boxSize * 0.30f
+                val endX = if (dirLeft) left + boxSize * 0.30f else left + boxSize * 0.70f
+                canvas.drawLine(startX, top + boxSize * 0.86f, startX, top + boxSize * 0.40f, mainStroke)
+                canvas.drawArc(
+                    RectF(left + boxSize * 0.30f, top + boxSize * 0.18f, left + boxSize * 0.70f, top + boxSize * 0.58f),
+                    180f, 180f, false, mainStroke
+                )
+                canvas.drawLine(endX, top + boxSize * 0.40f, endX, top + boxSize * 0.62f, mainStroke)
+                drawHead(endX, top + boxSize * 0.76f, 90f, strokeW * 1.35f)
+            }
+            ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
+            ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
+            ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> {
+                val r = boxSize * 0.22f
+                canvas.drawLine(cx, top + boxSize * 0.88f, cx, cy + r, mainStroke)
+                canvas.drawCircle(cx, cy, r, dimStroke)
+                val exitDeg = when (maneuver) {
+                    ManeuverType.ROUNDABOUT_EXIT_1 -> 20f
+                    ManeuverType.ROUNDABOUT_EXIT_2 -> -30f
+                    ManeuverType.ROUNDABOUT_EXIT_3 -> -90f
+                    ManeuverType.ROUNDABOUT_EXIT_4 -> -145f
+                    ManeuverType.ROUNDABOUT_EXIT_5 -> 165f
+                    else -> -45f
+                }
+                val rad = Math.toRadians(exitDeg.toDouble())
+                val sx = (cx + kotlin.math.cos(rad) * r).toFloat()
+                val sy = (cy + kotlin.math.sin(rad) * r).toFloat()
+                val ex = (cx + kotlin.math.cos(rad) * r * 1.68f).toFloat()
+                val ey = (cy + kotlin.math.sin(rad) * r * 1.68f).toFloat()
+                canvas.drawLine(sx, sy, ex, ey, mainStroke)
+                drawHead(
+                    (cx + kotlin.math.cos(rad) * r * 2.02f).toFloat(),
+                    (cy + kotlin.math.sin(rad) * r * 2.02f).toFloat(),
+                    exitDeg,
+                    strokeW * 1.25f
+                )
+            }
+            ManeuverType.DESTINATION_ARRIVED -> {
+                val px = left + boxSize * 0.30f
+                canvas.drawLine(px, top + boxSize * 0.84f, px, top + boxSize * 0.16f, mainStroke)
+                canvas.drawRoundRect(RectF(px + strokeW * 0.2f, top + boxSize * 0.16f, left + boxSize * 0.78f, top + boxSize * 0.48f), 4f, 4f, fill)
+                canvas.drawCircle(px, top + boxSize * 0.84f, strokeW * 0.65f, fill)
+            }
+            ManeuverType.REROUTING -> {
+                val r = boxSize * 0.28f
+                val oval = RectF(cx - r, cy - r, cx + r, cy + r)
+                canvas.drawArc(oval, -40f, 130f, false, mainStroke)
+                canvas.drawArc(oval, 140f, 130f, false, mainStroke)
+                drawHead(cx + r * 0.78f, cy - r * 0.60f, -125f, strokeW * 1.1f)
+                drawHead(cx - r * 0.78f, cy + r * 0.60f, 55f, strokeW * 1.1f)
+            }
+        }
     }
 
     private fun maneuverActionVi(m: ManeuverType): String = when (m) {
