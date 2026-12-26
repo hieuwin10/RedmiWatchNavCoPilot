@@ -63,6 +63,8 @@ import com.redmiwatch.navcopilot.lab.bench.UsbBenchLabScreen
 import com.redmiwatch.navcopilot.map.engine.style.GnaviWazeMapStyleBuilder
 import com.redmiwatch.navcopilot.service.CoPilotOrchestratorService
 import com.redmiwatch.navcopilot.service.ForegroundServiceTypeResolver
+import com.redmiwatch.navcopilot.core.contract.WristTriggerSource
+import com.redmiwatch.navcopilot.voice.trigger.GeminiCallRedirectionService
 import kotlinx.coroutines.launch
 
 private enum class ActiveScreen { HUD, DOCTOR, LAB }
@@ -137,6 +139,17 @@ class MainActivity : ComponentActivity() {
                 doctorStatusToast = "Đã cấp $grantedCount/${results.size} quyền yêu cầu"
             }
 
+            val roleLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) {
+                doctorRefreshTick.intValue++
+                doctorStatusToast = if (GeminiCallRedirectionService.isRoleHeld(this@MainActivity)) {
+                    "Đã bật ROLE_CALL_REDIRECTION (*999 Gemini 0ms)"
+                } else {
+                    "Chưa cấp ROLE_CALL_REDIRECTION"
+                }
+            }
+
             val activeTab by app.orchestrationBus.activeCockpitTab.collectAsState()
             val watchColorMode by app.orchestrationBus.watchMapColorMode.collectAsState()
             val watchDisplayRotation by app.orchestrationBus.watchDisplayRotation.collectAsState()
@@ -159,6 +172,10 @@ class MainActivity : ComponentActivity() {
             val lastDispatchLatencyMs by app.watchNotificationDispatcher.lastDispatchLatencyMs.collectAsState()
             val wazeApiStatus by app.wazeModDataApiClient.status.collectAsState()
             val replayState by app.vietnamRouteReplayEngine.state.collectAsState()
+            val wristVoiceState by app.wristVoiceBridge.sessionState.collectAsState()
+            val lastLoopbackResult by app.wristVoiceBridge.lastLoopbackResult.collectAsState()
+            val micRmsDbfs by app.scoAudioController.micRmsDbfs.collectAsState()
+            val lastScoLatencyMs by app.scoAudioController.lastScoConnectLatencyMs.collectAsState()
 
             val savedPlaceEntities by app.database.savedPlaceDao().observeAll().collectAsState(initial = emptyList())
             val configuredSpeedLimitKmh by app.userSettingsDataStore.configuredSpeedLimitKmh.collectAsState(initial = 50)
@@ -329,6 +346,10 @@ class MainActivity : ComponentActivity() {
                                 activeScreen = ActiveScreen.DOCTOR
                             },
                             onOpenLab = { activeScreen = ActiveScreen.LAB },
+                            wristVoiceState = wristVoiceState,
+                            onTriggerWristVoice = {
+                                app.orchestrationBus.dispatch(OrchestratorCommand.TriggerWristGemini("HUD_MANUAL_MIC_BUTTON"))
+                            },
                             onSelectTab = { tab ->
                                 app.orchestrationBus.dispatch(OrchestratorCommand.SwitchCockpitTab(tab))
                             },
@@ -574,7 +595,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     PermissionDoctorEngine.CHECK_CALL_REDIRECT -> {
-                                        doctorStatusToast = "CallRedirection *999 sẽ được kích hoạt trong M5"
+                                        val intent = GeminiCallRedirectionService.createRoleRequestIntent(this@MainActivity)
+                                        if (intent != null) {
+                                            roleLauncher.launch(intent)
+                                        } else if (GeminiCallRedirectionService.isRoleHeld(this@MainActivity)) {
+                                            doctorStatusToast = "Đã giữ ROLE_CALL_REDIRECTION (*999 sẵn sàng)"
+                                        } else {
+                                            doctorStatusToast = "Thiết bị không hỗ trợ ROLE_CALL_REDIRECTION (dùng ⏭️⏭️ hoặc nút 🎙️)"
+                                        }
                                     }
                                 }
                             },
@@ -659,7 +687,24 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { app.userSettingsDataStore.setWatchFontProfile(updated) }
                             },
                             onSetLogFilter = { tag -> app.vietnamRouteReplayEngine.setLogFilter(tag) },
-                            onClearLogs = { app.vietnamRouteReplayEngine.clearLogs() }
+                            onClearLogs = { app.vietnamRouteReplayEngine.clearLogs() },
+                            scoDeviceLabel = app.scoAudioController.describeDevice(connectedWatch?.macAddress),
+                            wristVoiceState = wristVoiceState,
+                            micRmsDbfs = micRmsDbfs,
+                            lastScoLatencyMs = lastScoLatencyMs,
+                            lastLoopbackResult = lastLoopbackResult,
+                            onRunScoLoopbackTest = {
+                                scope.launch { app.wristVoiceBridge.runWatchMicSpeakerScoLoopbackTest() }
+                            },
+                            onSimulateDoubleTapGemini = {
+                                app.watchMediaSessionBridge.simulateDoubleTapNext()
+                            },
+                            onSimulatePrevRepeatNav = {
+                                app.wristVoiceBridge.triggerRepeatNavCard()
+                            },
+                            onSimulateMagicCall999 = {
+                                app.wristVoiceBridge.dryRunCallRedirection("*999")
+                            }
                         )
                     }
                 }

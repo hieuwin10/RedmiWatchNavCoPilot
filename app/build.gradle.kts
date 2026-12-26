@@ -13,7 +13,7 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "0.4.0-m3m4"
+        versionName = "0.5.0-m5"
     }
 
     buildTypes {

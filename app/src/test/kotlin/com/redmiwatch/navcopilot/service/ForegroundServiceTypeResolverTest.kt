@@ -81,4 +81,35 @@ class ForegroundServiceTypeResolverTest {
             ForegroundServiceTypeResolver.describeMask(mask)
         )
     }
+
+    @Test
+    fun computeVoiceSessionMaskReturnsConnectedDeviceAndMicrophoneWithoutSpecialUse() {
+        assertEquals(
+            0,
+            ForegroundServiceTypeResolver.computeVoiceSessionMask(
+                sdkInt = Build.VERSION_CODES.Q,
+                hasBtConnect = true,
+                hasRecordAudio = true
+            )
+        )
+        val both = ForegroundServiceTypeResolver.computeVoiceSessionMask(
+            sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+            hasBtConnect = true,
+            hasRecordAudio = true
+        )
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
+            both
+        )
+        assertEquals("connectedDevice|microphone", ForegroundServiceTypeResolver.describeMask(both))
+        assertEquals(
+            0,
+            ForegroundServiceTypeResolver.computeVoiceSessionMask(
+                sdkInt = 35,
+                hasBtConnect = false,
+                hasRecordAudio = false
+            )
+        )
+    }
 }

@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.redmiwatch.navcopilot.core.contract.ScoLoopbackResult
+import com.redmiwatch.navcopilot.core.contract.WristVoiceSessionState
 import com.redmiwatch.navcopilot.core.model.HazardType
 import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.NavSource
@@ -78,7 +80,16 @@ fun UsbBenchLabScreen(
     onUpdateFontProfile: (WatchFontProfile) -> Unit,
     onSetLogFilter: (LabLogTag?) -> Unit,
     onClearLogs: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scoDeviceLabel: String = "Chưa phát hiện",
+    wristVoiceState: WristVoiceSessionState = WristVoiceSessionState.Idle,
+    micRmsDbfs: Float = -60f,
+    lastScoLatencyMs: Long = 0L,
+    lastLoopbackResult: ScoLoopbackResult? = null,
+    onRunScoLoopbackTest: () -> Unit = {},
+    onSimulateDoubleTapGemini: () -> Unit = {},
+    onSimulatePrevRepeatNav: () -> Unit = {},
+    onSimulateMagicCall999: () -> Unit = {}
 ) {
     val clipboard = LocalClipboardManager.current
     val bg = Color(0xFF0A0D12)
@@ -344,7 +355,58 @@ fun UsbBenchLabScreen(
             }
         }
 
-        // 4. Filterable Console Log
+        // 4. BT HFP SCO Audio Loopback & Wrist Triggers (M5)
+        Surface(color = cardBg, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("4. KIỂM THỬ ÂM THANH & PHÍM ĐỒNG HỒ (BT HFP SCO)", color = green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Text("SCO Device: $scoDeviceLabel", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                val voiceLabel = when (wristVoiceState) {
+                    WristVoiceSessionState.Idle -> "Trạng thái: Sẵn sàng"
+                    is WristVoiceSessionState.ConnectingSco -> "Trạng thái: Đang nối HFP SCO..."
+                    is WristVoiceSessionState.ListeningOnWatchMic -> "Trạng thái: Đang thu Mic (${"%.1f".format(wristVoiceState.rmsDbfs)} dBFS)"
+                    WristVoiceSessionState.QueryingGemini -> "Trạng thái: Đang hỏi Gemini..."
+                    is WristVoiceSessionState.SpeakingOnWatchSpeaker -> "Trạng thái: Đang đọc ra loa đồng hồ"
+                    is WristVoiceSessionState.RunningScoLoopback -> "Loopback: ${wristVoiceState.phaseLabelVi} (${"%.1f".format(wristVoiceState.rmsDbfs)} dBFS)"
+                    is WristVoiceSessionState.Error -> "Lỗi: ${wristVoiceState.messageVi}"
+                }
+                Text(voiceLabel, color = if (wristVoiceState is WristVoiceSessionState.Error) Color(0xFFFF5252) else amber, fontSize = 11.sp)
+
+                val normalizedBar = ((micRmsDbfs + 60f) / 60f).coerceIn(0f, 1f)
+                val filledBlocks = (normalizedBar * 18).toInt()
+                val meterText = "[" + "|".repeat(filledBlocks) + ".".repeat(18 - filledBlocks) + "]"
+                Text(
+                    "Mic RMS: $meterText ${"%.1f".format(micRmsDbfs)} dBFS | SCO Connect: ${lastScoLatencyMs}ms",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 10.sp,
+                    style = TextStyle(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum")
+                )
+
+                lastLoopbackResult?.let { res ->
+                    Text(
+                        "${if (res.success) "✅" else "⚠️"} ${res.detailVi} • Release: ${if (res.releasedCleanly) "OK" else "WAIT"}",
+                        color = if (res.success) green else amber,
+                        fontSize = 10.sp
+                    )
+                }
+
+                Button(
+                    onClick = onRunScoLoopbackTest,
+                    colors = ButtonDefaults.buttonColors(containerColor = blue),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("🎙️🔊 Test Watch Mic/Speaker SCO Loop (3s)", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    InjectBtn("⏭️ Double-Tap", pillBg, Modifier.weight(1f), onSimulateDoubleTapGemini)
+                    InjectBtn("⏮️ Refresh Card", pillBg, Modifier.weight(1f), onSimulatePrevRepeatNav)
+                    InjectBtn("📞 *999 Dry-Run", Color(0xFF4A148C), Modifier.weight(1f), onSimulateMagicCall999)
+                }
+            }
+        }
+
+        // 5. Filterable Console Log
         Surface(color = cardBg, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
@@ -352,7 +414,7 @@ fun UsbBenchLabScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("4. CONSOLE LOG (${filteredLogs.size})", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("5. CONSOLE LOG (${filteredLogs.size})", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OutlinedButton(onClick = {
                             val text = filteredLogs.joinToString("\n") { "${formatTime(it.timestampMs)} [${it.tag}] ${it.message}" }

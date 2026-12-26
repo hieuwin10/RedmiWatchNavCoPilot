@@ -61,6 +61,7 @@
         <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.zing.mp3" />
         <package android:name="ht.nct" />
+        <package android:name="com.google.android.tts" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="google.navigation" />
@@ -80,6 +81,9 @@
         </intent>
         <intent>
             <action android:name="com.wynauto.wyn.sharealerts.REQUEST_ACCESS" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
@@ -144,6 +148,29 @@
                 android:name="android.service.notification.default_filter_types"
                 android:value="conversations|alerting|ongoing" />
         </service>
+
+        <service
+            android:name="com.redmiwatch.navcopilot.service.WristVoiceSessionService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|microphone" />
+
+        <service
+            android:name="com.redmiwatch.navcopilot.voice.trigger.GeminiCallRedirectionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="androidx.media.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name="com.redmiwatch.navcopilot.gatekeeper.BtWatchEventReceiver"

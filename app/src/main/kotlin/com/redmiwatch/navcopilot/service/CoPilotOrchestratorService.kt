@@ -114,6 +114,7 @@ class CoPilotOrchestratorService : Service() {
         }
         app.externalMediaSessionBridge.start()
         app.wazeModDataApiClient.connectBestAvailable()
+        app.watchMediaSessionBridge.activateBridge()
 
         if (!isObservingGatekeeper) {
             isObservingGatekeeper = true
@@ -132,6 +133,8 @@ class CoPilotOrchestratorService : Service() {
 
     override fun onDestroy() {
         (applicationContext as? NavCoPilotApplication)?.let { app ->
+            app.wristVoiceBridge.cancelActiveSession()
+            app.watchMediaSessionBridge.deactivateBridge()
             app.externalMediaSessionBridge.stop()
             app.wazeModDataApiClient.disconnect()
             app.speedometerEngine.stopSpeedometerImmediate()
@@ -146,6 +149,8 @@ class CoPilotOrchestratorService : Service() {
 
     private fun shutdownToZeroBattery() {
         (applicationContext as? NavCoPilotApplication)?.let { app ->
+            app.wristVoiceBridge.cancelActiveSession()
+            app.watchMediaSessionBridge.deactivateBridge()
             app.externalMediaSessionBridge.stop()
             app.wazeModDataApiClient.disconnect()
             app.speedometerEngine.stopSpeedometerImmediate()

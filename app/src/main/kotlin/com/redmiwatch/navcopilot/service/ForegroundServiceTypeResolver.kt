@@ -76,6 +76,47 @@ object ForegroundServiceTypeResolver {
         )
     }
 
+    /**
+     * Pure bitmask calculator for WristVoiceSessionService (declared as connectedDevice|microphone).
+     * Never returns SPECIAL_USE because WristVoiceSessionService does not declare specialUse.
+     */
+    fun computeVoiceSessionMask(
+        sdkInt: Int,
+        hasBtConnect: Boolean,
+        hasRecordAudio: Boolean
+    ): Int {
+        if (sdkInt < Build.VERSION_CODES.R) return 0
+        var mask = 0
+        if (hasBtConnect) {
+            mask = mask or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        }
+        if (hasRecordAudio) {
+            mask = mask or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        }
+        return mask
+    }
+
+    fun resolveVoiceSessionTypes(service: Service): Int {
+        val hasBtConnect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ContextCompat.checkSelfPermission(
+                service,
+                Manifest.permission.BLUETOOTH_CONNECT
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+        val hasRecordAudio = ContextCompat.checkSelfPermission(
+            service,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        return computeVoiceSessionMask(
+            sdkInt = Build.VERSION.SDK_INT,
+            hasBtConnect = hasBtConnect,
+            hasRecordAudio = hasRecordAudio
+        )
+    }
+
     fun promoteSafely(
         service: Service,
         notificationId: Int,
@@ -101,6 +142,9 @@ object ForegroundServiceTypeResolver {
         }
         if ((mask and ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) != 0) {
             names.add("mediaPlayback")
+        }
+        if ((mask and ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE) != 0) {
+            names.add("microphone")
         }
         if ((mask and ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) != 0) {
             names.add("specialUse")

@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.redmiwatch.navcopilot.core.contract.WristVoiceSessionState
 import com.redmiwatch.navcopilot.core.model.AverageSpeedZoneInfo
 import com.redmiwatch.navcopilot.core.model.CockpitViewTab
 import com.redmiwatch.navcopilot.core.model.ConnectedWatchInfo
@@ -162,7 +163,9 @@ fun CoolwalkCockpitScreen(
     renderedWatchCard: RenderedWatchTextCard? = null,
     doctorScoreBadge: String = "Doctor",
     onOpenDoctor: () -> Unit = {},
-    onOpenLab: () -> Unit = {}
+    onOpenLab: () -> Unit = {},
+    wristVoiceState: WristVoiceSessionState = WristVoiceSessionState.Idle,
+    onTriggerWristVoice: () -> Unit = {}
 ) {
     val palette = LocalCoolwalkPalette.current
     val cameraController = remember { BearingLocked3DCameraController() }
@@ -206,6 +209,25 @@ fun CoolwalkCockpitScreen(
             if (isLabBypassEnabled) {
                 CoolwalkLabWarningBanner()
             }
+            if (wristVoiceState != WristVoiceSessionState.Idle) {
+                val voiceBanner = when (wristVoiceState) {
+                    is WristVoiceSessionState.ConnectingSco -> "🎙️ Đang mở Mic đồng hồ (HFP SCO)..."
+                    is WristVoiceSessionState.ListeningOnWatchMic -> "🎙️ Đang nghe Gemini (${"%.0f".format(wristVoiceState.rmsDbfs)} dBFS)..."
+                    WristVoiceSessionState.QueryingGemini -> "🤖 Gemini đang xử lý..."
+                    is WristVoiceSessionState.SpeakingOnWatchSpeaker -> "🔊 Đang đọc trả lời qua loa đồng hồ"
+                    is WristVoiceSessionState.RunningScoLoopback -> "🧪 SCO Loopback: ${wristVoiceState.phaseLabelVi}"
+                    is WristVoiceSessionState.Error -> "⚠️ ${wristVoiceState.messageVi}"
+                    WristVoiceSessionState.Idle -> ""
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (wristVoiceState is WristVoiceSessionState.Error) Color(0xFF8E0000) else Color(0xFF1565C0))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(voiceBanner, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
 
             if (isLandscape) {
                 Row(
@@ -232,6 +254,7 @@ fun CoolwalkCockpitScreen(
                         onToggleLabBypass = { onToggleLabBypass(!isLabBypassEnabled) },
                         onOpenDoctor = onOpenDoctor,
                         onOpenLab = onOpenLab,
+                        onTriggerWristVoice = onTriggerWristVoice,
                         onCycleOrientation = onCycleOrientation,
                         onQuickLockOrientation = onQuickLockOrientation,
                         onLongPressOrientation = { showOrientationDialog = true },
@@ -375,6 +398,7 @@ fun CoolwalkCockpitScreen(
                         onLongPressOrientation = { showOrientationDialog = true },
                         onOpenDoctor = onOpenDoctor,
                         onOpenLab = onOpenLab,
+                        onTriggerWristVoice = onTriggerWristVoice,
                         onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                         onRecenterCamera = { cameraController.recenter() },
                         onLaunchSavedPlace = { place ->
@@ -521,7 +545,8 @@ private fun PrimaryGnaviPane(
     onOpenSpeedLimitDialog: () -> Unit,
     onRecenterCamera: () -> Unit,
     onLaunchSavedPlace: (SavedPlaceUiItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onTriggerWristVoice: () -> Unit = {}
 ) {
     val palette = LocalCoolwalkPalette.current
     val pulseTransition = rememberInfiniteTransition(label = "overspeed_pulse")
@@ -578,7 +603,8 @@ private fun PrimaryGnaviPane(
                         onQuickLockOrientation = onQuickLockOrientation,
                         onLongPressOrientation = onLongPressOrientation,
                         onOpenDoctor = onOpenDoctor,
-                        onOpenLab = onOpenLab
+                        onOpenLab = onOpenLab,
+                        onTriggerWristVoice = onTriggerWristVoice
                     )
 
                     Zone2ManeuverCard(activeManeuver = activeManeuver)
@@ -707,7 +733,8 @@ private fun Zone1StatusStrip(
     onQuickLockOrientation: () -> Unit,
     onLongPressOrientation: () -> Unit,
     onOpenDoctor: () -> Unit,
-    onOpenLab: () -> Unit
+    onOpenLab: () -> Unit,
+    onTriggerWristVoice: () -> Unit = {}
 ) {
     val palette = LocalCoolwalkPalette.current
     Row(
@@ -756,6 +783,17 @@ private fun Zone1StatusStrip(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFF1565C0))
+                        .clickable(onClick = onTriggerWristVoice)
+                        .padding(horizontal = 7.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🎙️", fontSize = 12.sp)
+                }
                 Box(
                     modifier = Modifier
                         .heightIn(min = 36.dp)
@@ -1597,6 +1635,7 @@ private fun CoolwalkNavRail(
     onToggleLabBypass: () -> Unit,
     onOpenDoctor: () -> Unit,
     onOpenLab: () -> Unit,
+    onTriggerWristVoice: () -> Unit,
     onCycleOrientation: () -> Unit,
     onQuickLockOrientation: () -> Unit,
     onLongPressOrientation: () -> Unit,
@@ -1620,6 +1659,7 @@ private fun CoolwalkNavRail(
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                RailChipBtn("🎙️ Voice", Color(0xFF1565C0), Color.White, onTriggerWristVoice)
                 RailChipBtn("🩺$doctorScoreBadge", palette.streetPillBg, palette.etaAccentGreen, onOpenDoctor)
                 RailChipBtn("🧪 Lab", if (isLabBypassEnabled) palette.warningBannerBg else palette.streetPillBg, if (isLabBypassEnabled) Color.Black else Color.White, onOpenLab)
                 RailChipBtn(if (travelMode == TravelMode.TWO_WHEELER) "🛵 l" else travelMode.gmapsCode, palette.accentMoto, Color.Black, onCycleTravelMode)

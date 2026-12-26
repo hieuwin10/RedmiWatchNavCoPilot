@@ -17,9 +17,13 @@ import com.redmiwatch.navcopilot.core.contract.RideStartReason
 import com.redmiwatch.navcopilot.core.contract.RideStopReason
 import com.redmiwatch.navcopilot.core.contract.WatchConnectionGatekeeper
 import com.redmiwatch.navcopilot.core.contract.WatchConnectionGatekeeperProvider
+import com.redmiwatch.navcopilot.core.contract.WristTriggerSource
+import com.redmiwatch.navcopilot.core.contract.WristVoiceTriggerProvider
+import com.redmiwatch.navcopilot.core.contract.WristVoiceTriggerSink
 import com.redmiwatch.navcopilot.core.model.NavSource
 import com.redmiwatch.navcopilot.core.model.OrchestratorCommand
 import com.redmiwatch.navcopilot.core.model.RadarSourcePreference
+import com.redmiwatch.navcopilot.core.model.TravelMode
 import com.redmiwatch.navcopilot.core.model.WatchFontProfile
 import com.redmiwatch.navcopilot.core.orchestrator.CrossAppOrchestrationBus
 import com.redmiwatch.navcopilot.core.orchestrator.CrossAppOrchestrationBusImpl
@@ -33,6 +37,12 @@ import com.redmiwatch.navcopilot.hud.orientation.OrientationMode
 import com.redmiwatch.navcopilot.lab.simulator.VietnamRouteReplayEngine
 import com.redmiwatch.navcopilot.location.PhoneGpsSpeedometerEngine
 import com.redmiwatch.navcopilot.routing.ZeroApiRoutingEngine
+import com.redmiwatch.navcopilot.voice.AndroidWristVoiceFgsController
+import com.redmiwatch.navcopilot.voice.LocalRideAwareGeminiClient
+import com.redmiwatch.navcopilot.voice.WristVoiceBridge
+import com.redmiwatch.navcopilot.voice.sco.BluetoothScoAudioController
+import com.redmiwatch.navcopilot.voice.trigger.WatchMediaSessionBridge
+import com.redmiwatch.navcopilot.voice.tts.SmartTtsMixer
 import com.redmiwatch.navcopilot.watchrender.consumer.WatchOutputEventConsumer
 import com.redmiwatch.navcopilot.watchrender.layer1.AndroidWatchNotificationPoster
 import com.redmiwatch.navcopilot.watchrender.layer1.ChromaticGnaviNotificationRenderer
@@ -48,7 +58,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-class NavCoPilotApplication : Application(), WatchConnectionGatekeeperProvider, NotificationBridgeSinkProvider {
+class NavCoPilotApplication :
+    Application(),
+    WatchConnectionGatekeeperProvider,
+    NotificationBridgeSinkProvider,
+    WristVoiceTriggerProvider {
 
     val applicationScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -243,6 +257,61 @@ class NavCoPilotApplication : Application(), WatchConnectionGatekeeperProvider, 
         )
     }
 
+    val scoAudioController: BluetoothScoAudioController by lazy {
+        BluetoothScoAudioController(
+            context = applicationContext,
+            watchdogScope = applicationScope
+        )
+    }
+
+    val smartTtsMixer: SmartTtsMixer by lazy {
+        SmartTtsMixer(applicationContext)
+    }
+
+    val wristVoiceBridge: WristVoiceBridge by lazy {
+        WristVoiceBridge(
+            scope = applicationScope,
+            gatekeeper = gatekeeper,
+            scoController = scoAudioController,
+            ttsMixer = smartTtsMixer,
+            fgsController = AndroidWristVoiceFgsController(applicationContext),
+            geminiClient = LocalRideAwareGeminiClient(
+                onStartNavigation = { poiQuery ->
+                    orchestrationBus.dispatch(
+                        OrchestratorCommand.StartNavigation(poiQuery, TravelMode.TWO_WHEELER, wakeWazeRadar = true)
+                    )
+                }
+            ),
+            onDispatchGeminiCard = { geminiSnapshot ->
+                val rendered = chromaticGnaviNotificationRenderer.render(geminiSnapshot, latestFontProfile)
+                watchNotificationDispatcher.dispatchToWatch(rendered, shouldVibrate = true)
+            },
+            onUpdateMusicHudStatus = { title, subText ->
+                watchMediaSessionBridge.showGeminiStateOnMusicHud(title, subText)
+            },
+            onRepeatNavCard = {
+                // Visual refresh only on the watch — strictly NO traffic/navigation TTS.
+                val snap = watchOutputEventConsumer.latestSnapshot.value ?: return@WristVoiceBridge
+                val card = chromaticGnaviNotificationRenderer.render(snap, latestFontProfile)
+                watchNotificationDispatcher.dispatchToWatch(card, shouldVibrate = true)
+            }
+        )
+    }
+
+    override val wristVoiceTriggerSink: WristVoiceTriggerSink
+        get() = wristVoiceBridge
+
+    val watchMediaSessionBridge: WatchMediaSessionBridge by lazy {
+        WatchMediaSessionBridge(
+            context = applicationContext,
+            scope = applicationScope,
+            gatekeeper = gatekeeper,
+            onCommand = { cmd -> orchestrationBus.dispatch(cmd) },
+            onTriggerGemini = { source -> wristVoiceBridge.onWristTriggerActivated(source) },
+            onRepeatNavCard = { wristVoiceBridge.triggerRepeatNavCard() }
+        )
+    }
+
     val vietnamRouteReplayEngine: VietnamRouteReplayEngine by lazy {
         VietnamRouteReplayEngine(
             scope = applicationScope,
@@ -340,6 +409,20 @@ class NavCoPilotApplication : Application(), WatchConnectionGatekeeperProvider, 
             }
         }
         applicationScope.launch {
+            watchOutputEventConsumer.latestSnapshot.collect { snap ->
+                wristVoiceBridge.latestNavSnapshot = snap
+                watchMediaSessionBridge.updateWatchMusicHud(snap)
+            }
+        }
+        applicationScope.launch {
+            orchestrationBus.externalMediaState.collect { media ->
+                watchMediaSessionBridge.updateExternalMediaState(
+                    media = media,
+                    latestNav = watchOutputEventConsumer.latestSnapshot.value
+                )
+            }
+        }
+        applicationScope.launch {
             wazeModDataApiClient.status.collect { status ->
                 dualNavFusionEngine.updateWazeApiStatus(status)
             }
@@ -370,7 +453,11 @@ class NavCoPilotApplication : Application(), WatchConnectionGatekeeperProvider, 
                             }
                         }
                     }
-                    is OrchestratorCommand.TriggerWristGemini,
+                    is OrchestratorCommand.TriggerWristGemini -> {
+                        if (cmd.source == "HUD_MANUAL_MIC_BUTTON") {
+                            wristVoiceBridge.onWristTriggerActivated(WristTriggerSource.HUD_MANUAL_MIC_BUTTON)
+                        }
+                    }
                     is OrchestratorCommand.SwitchCockpitTab -> Unit
                 }
             }
