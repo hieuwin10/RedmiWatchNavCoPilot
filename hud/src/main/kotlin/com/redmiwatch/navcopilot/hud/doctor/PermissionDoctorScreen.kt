@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -31,6 +32,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +79,15 @@ fun PermissionDoctorScreen(
     val palette = LocalCoolwalkPalette.current
     val clipboard = LocalClipboardManager.current
     var localCopiedToast by remember { mutableStateOf<String?>(null) }
+    var pendingDisclosureItemId by remember { mutableStateOf<String?>(null) }
+
+    val handlePrimaryAction: (String) -> Unit = { itemId ->
+        if (itemId == PermissionDoctorEngine.CHECK_NLS || itemId == PermissionDoctorEngine.CHECK_CALL_REDIRECT) {
+            pendingDisclosureItemId = itemId
+        } else {
+            onItemPrimaryAction(itemId)
+        }
+    }
 
     LaunchedEffect(localCopiedToast) {
         if (localCopiedToast != null) {
@@ -312,7 +323,7 @@ fun PermissionDoctorScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                DoctorCheckGrid(mandatoryItems, useTwoColumns, onItemPrimaryAction, onItemSecondaryAction)
+                DoctorCheckGrid(mandatoryItems, useTwoColumns, handlePrimaryAction, onItemSecondaryAction)
             }
 
             if (optionalItems.isNotEmpty()) {
@@ -322,9 +333,57 @@ fun PermissionDoctorScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                DoctorCheckGrid(optionalItems, useTwoColumns, onItemPrimaryAction, onItemSecondaryAction)
+                DoctorCheckGrid(optionalItems, useTwoColumns, handlePrimaryAction, onItemSecondaryAction)
             }
         }
+    }
+
+    pendingDisclosureItemId?.let { targetId ->
+        val isNls = targetId == PermissionDoctorEngine.CHECK_NLS
+        AlertDialog(
+            onDismissRequest = { pendingDisclosureItemId = null },
+            containerColor = palette.overlayCardBg,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textSecondary,
+            title = {
+                Text(
+                    text = if (isNls) {
+                        "Thông báo minh bạch: Quyền đọc thông báo"
+                    } else {
+                        "Thông báo minh bạch: Chuyển hướng cuộc gọi (*999)"
+                    },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (isNls) {
+                        "RedmiWatch Nav CoPilot cần quyền Notification Listener để đọc chỉ dẫn rẽ từ Google Maps và cảnh báo tốc độ/camera phạt nguội từ Waze/Waze Mod nhằm đồng bộ lên Redmi Watch 5 Lite.\n\nMọi dữ liệu chỉ được xử lý 100% cục bộ trên thiết bị của bạn, không tải lên máy chủ bên ngoài và không chia sẻ cho bên thứ ba."
+                    } else {
+                        "RedmiWatch Nav CoPilot cần vai trò CallRedirectionService để nhận diện cuộc gọi ảo *999/0000 từ đồng hồ, hủy ngay lập tức (0đ cước) và mở trợ lý giọng nói Gemini qua Bluetooth HFP.\n\nỨng dụng không ghi âm, không đọc danh bạ ngoài số kích hoạt và không gửi dữ liệu cuộc gọi ra ngoài thiết bị."
+                    },
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        pendingDisclosureItemId = null
+                        onItemPrimaryAction(targetId)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.routePolyline)
+                ) {
+                    Text("Đồng ý & Tiếp tục", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDisclosureItemId = null }) {
+                    Text("Hủy", color = palette.textSecondary)
+                }
+            }
+        )
     }
 }
 

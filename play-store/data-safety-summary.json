@@ -1,0 +1,29 @@
+{
+  "packageName": "com.redmiwatch.navcopilot",
+  "collectsPersonalDataForAds": false,
+  "sharesDataWithThirdParties": false,
+  "encryptionInTransit": true,
+  "userCanDeleteDataLocally": true,
+  "permissions": {
+    "location": {
+      "purpose": "App functionality (real-time speedometer and map centering)",
+      "storedOnServer": false
+    },
+    "microphone": {
+      "purpose": "Optional user-initiated wrist voice trigger (HFP SCO)",
+      "storedOnServer": false
+    },
+    "healthConnect": {
+      "scopes": [
+        "READ_EXERCISE",
+        "READ_EXERCISE_ROUTES"
+      ],
+      "purpose": "Import user 5-GNSS workout tracks into local Room DB",
+      "storedOnServer": false
+    },
+    "notificationListener": {
+      "purpose": "Read active Google Maps / Waze navigation cues to mirror on Redmi Watch 5 Lite",
+      "storedOnServer": false
+    }
+  }
+}

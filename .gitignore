@@ -16,6 +16,9 @@ captures/
 *.class
 *.keystore
 *.jks
+keystore.properties
+*service-account*.json
+play-service-account*.json
 
 # Portable CLI Toolchain (Windows)
 .portable-toolchain/
