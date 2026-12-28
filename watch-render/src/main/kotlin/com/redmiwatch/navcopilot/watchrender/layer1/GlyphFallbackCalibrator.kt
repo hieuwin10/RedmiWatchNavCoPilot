@@ -48,6 +48,14 @@ class GlyphFallbackRegistry {
         "↩️" to listOf("↩️", "↶", "U<"),
         "🔄" to listOf("🔄", "(@)", "(O)"),
         "▫️" to listOf("▫️", "△", "_"),
+        // Compact turn arrows used by Layer 1 clean notification cards
+        "↱" to listOf("↱", "→", "->"),
+        "↰" to listOf("↰", "←", "<-"),
+        "↴" to listOf("↴", "↓", "v"),
+        "↲" to listOf("↲", "↓", "v"),
+        "↗" to listOf("↗", "/^"),
+        "↖" to listOf("↖", "^\\"),
+        "↩" to listOf("↩", "U<"),
         // Chromatic Gnavi x Waze color blocks & badges
         "🟦" to listOf("🟦", "■", "#"),
         "🟨" to listOf("🟨", "▣", "+"),
@@ -60,14 +68,27 @@ class GlyphFallbackRegistry {
         "🛣️" to listOf("🛣️", "»", ">"),
         "📸" to listOf("📸", "[C]", "CAM"),
         "🚓" to listOf("🚓", "[P]", "CS"),
-        "🟢" to listOf("🟢", "●", "*")
+        "🟢" to listOf("🟢", "●", "*"),
+        "🚨" to listOf("🚨", "[!]", "!"),
+        "💥" to listOf("💥", "[TN]", "!"),
+        "⚠️" to listOf("⚠️", "[!]", "!"),
+        "🚙" to listOf("🚙", "[XD]", "X"),
+        "🚗" to listOf("🚗", "[KET]", "K"),
+        "🚧" to listOf("🚧", "[TR]", "#"),
+        "🏁" to listOf("🏁", "[DICH]", "*")
     )
 
     private val heavyBoxTokens = setOf("┏", "┓", "┗", "┛", "━", "┃")
     private val roundCornerTokens = setOf("╭", "╮", "╰", "╯")
     private val shadeBlockTokens = setOf("▓", "░", "█", "▒")
-    private val arrowEmojiTokens = setOf("⬅️", "➡️", "⬆️", "⬇️", "↗️", "↖️", "↘️", "↙️", "↩️", "▫️")
-    private val colorBlockTokens = setOf("🟦", "🟨", "🟩", "🟥", "🟧", "⬛", "🔵", "⭕", "🛣️", "📸", "🚓", "🟢")
+    private val arrowEmojiTokens = setOf(
+        "⬅️", "➡️", "⬆️", "⬇️", "↗️", "↖️", "↘️", "↙️", "↩️", "▫️",
+        "↱", "↰", "↴", "↲", "↗", "↖", "↩"
+    )
+    private val colorBlockTokens = setOf(
+        "🟦", "🟨", "🟩", "🟥", "🟧", "⬛", "🔵", "⭕", "🛣️", "📸", "🚓", "🟢",
+        "🚨", "💥", "⚠️", "🚙", "🚗", "🚧", "🏁"
+    )
 
     fun resolve(token: String, profile: WatchFontProfile): String {
         val chain = fallbackChains[token] ?: return sanitizeCustomString(token, profile)

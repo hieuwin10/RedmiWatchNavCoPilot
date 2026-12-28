@@ -29,6 +29,10 @@ object GnaviWazeMapStyleBuilder {
     const val WAZE_HAZARD_SOURCE_ID = "waze-hazard-pins-source"
     const val WAZE_HAZARD_CIRCLE_LAYER_ID = "waze-hazard-pins-circle"
     const val WAZE_HAZARD_LAYER_ID = "waze-hazard-pins-layer"
+    const val VEHICLE_SOURCE_ID = "gnavi-vehicle-puck-source"
+    const val VEHICLE_HALO_LAYER_ID = "gnavi-vehicle-puck-halo"
+    const val VEHICLE_CORE_LAYER_ID = "gnavi-vehicle-puck-core"
+    const val VEHICLE_ARROW_LAYER_ID = "gnavi-vehicle-puck-arrow"
     const val CAMERA_PITCH_3D_DEGREES = 60.0
     const val CAMERA_DEFAULT_ZOOM = 16.8
 
@@ -103,6 +107,14 @@ object GnaviWazeMapStyleBuilder {
             """{"type":"Feature","properties":{"id":"$escapedId","label":"$escapedLabel","critical":${pin.isCritical}},"geometry":{"type":"Point","coordinates":$coord}}"""
         }
         return """{"type":"FeatureCollection","features":[$features]}"""
+    }
+
+    /** GeoJSON FeatureCollection with a single live vehicle puck Point in [lng, lat] order and bearing. */
+    fun buildVehiclePuckGeoJson(lat: Double, lng: Double, bearingDegrees: Float): String {
+        val coord = String.format(Locale.US, "[%.6f,%.6f]", lng, lat)
+        val normBearing = ((bearingDegrees % 360f) + 360f) % 360f
+        val bearingStr = String.format(Locale.US, "%.1f", normBearing)
+        return """{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"bearing":$bearingStr},"geometry":{"type":"Point","coordinates":$coord}}]}"""
     }
 
     /** Starter Saigon Võ Văn Kiệt -> Chợ Bến Thành corridor for live desk/HUD preview. */

@@ -100,13 +100,13 @@ class TacticalUnicodeMapRenderer(
         s.wazeHazard?.let { hz ->
             lines += "${hazardIconAscii(hz.type)} ${hz.titleVi} • ${formatDistance(hz.distanceMeters)}"
         } ?: run {
-            lines += "Khong co canh bao gan"
+            lines += "Không có cảnh báo gần"
         }
         s.averageSpeedZone?.let { avg ->
             lines += "AVG ${avg.recommendedSpeedKmh}km/h • ${formatDistance(avg.remainingMeters)}"
         }
         lines += hLine
-        lines += abbreviateVnStreet(s.primaryStreetName).ifBlank { "Radar tu do" }
+        lines += abbreviateVnStreet(s.primaryStreetName).ifBlank { "Radar tự do" }
         val fitted = lines.take(p.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, p), p.maxLineVirtualPx)
         }
@@ -123,8 +123,8 @@ class TacticalUnicodeMapRenderer(
             "${glyphs.resolve("┏", p)}${glyphs.resolve("━", p).repeat(14)}${glyphs.resolve("┓", p)}",
             "${glyphs.resolve("┃", p)} ${formatSpeedText(s.currentSpeedKmh, s.speedLimitKmh, s.speedMinKmh)}",
             "${glyphs.resolve("┗", p)}${glyphs.resolve("━", p).repeat(14)}${glyphs.resolve("┛", p)}",
-            "[GPS] Dong ho toc do",
-            s.primaryStreetName.ifBlank { "Che do cho thu cong" }
+            "[GPS] Đồng hồ tốc độ",
+            s.primaryStreetName.ifBlank { "Chế độ chờ thủ công" }
         ).take(p.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, p), p.maxLineVirtualPx)
         }
@@ -139,15 +139,15 @@ class TacticalUnicodeMapRenderer(
     private fun renderArrivalCard(s: TacticalNavSnapshot, p: WatchFontProfile): RenderedWatchTextCard {
         val lines = listOf(
             "${glyphs.resolve("┏", p)}${glyphs.resolve("━", p).repeat(14)}${glyphs.resolve("┓", p)}",
-            "${glyphs.resolve("┃", p)} DA DEN DICH!",
+            "${glyphs.resolve("┃", p)} ĐÃ ĐẾN ĐÍCH!",
             "${glyphs.resolve("┗", p)}${glyphs.resolve("━", p).repeat(14)}${glyphs.resolve("┛", p)}",
-            abbreviateVnStreet(s.primaryStreetName).ifBlank { "Hoan tat lo trinh" },
-            "Tu dong ngu 0% pin sau 5s"
+            abbreviateVnStreet(s.primaryStreetName).ifBlank { "Hoàn tất lộ trình" },
+            "Tự động ngủ 0% pin sau 5s"
         ).take(p.maxBodyLines).map {
             lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, p), p.maxLineVirtualPx)
         }
         return RenderedWatchTextCard(
-            title = lineCalc.fitSingleLine("DA DEN DICH • ${s.etaText}", 330),
+            title = lineCalc.fitSingleLine("ĐÃ ĐẾN ĐÍCH • ${s.etaText}", 330),
             bodyLines = lines,
             scenario = WatchCardScenario.ARRIVAL,
             priority = s.priority

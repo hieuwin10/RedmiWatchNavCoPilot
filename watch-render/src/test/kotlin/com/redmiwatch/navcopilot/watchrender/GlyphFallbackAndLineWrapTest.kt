@@ -71,4 +71,19 @@ class GlyphFallbackAndLineWrapTest {
         val updatedBox = GlyphCalibrationSuite.applyTofuFailure(updated, "HEAVY_BOX")
         assertFalse(updatedBox.supportHeavyBoxDrawing)
     }
+
+    @Test
+    fun newLayer1TurnArrowsAndHazardEmojisFallbackCleanly() {
+        val degraded = WatchFontProfile(
+            supportArrowEmojis = false,
+            supportColorBlockEmojis = false
+        )
+        assertEquals("→", registry.resolve("↱", degraded))
+        assertEquals("←", registry.resolve("↰", degraded))
+        assertEquals("↓", registry.resolve("↴", degraded))
+        assertEquals("↓", registry.resolve("↲", degraded))
+        assertEquals("[!]", registry.resolve("🚨", degraded))
+        assertEquals("[!]", registry.resolve("⚠️", degraded))
+        assertEquals("[DICH]", registry.resolve("🏁", degraded))
+    }
 }

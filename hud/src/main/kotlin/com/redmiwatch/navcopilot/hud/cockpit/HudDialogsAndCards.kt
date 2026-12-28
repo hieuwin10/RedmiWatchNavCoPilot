@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,11 +70,13 @@ fun UniversalMediaCard(
     Surface(
         color = palette.overlayCardBg,
         shape = RoundedCornerShape(20.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(20.dp))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = if (compact) 9.dp else 12.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 7.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = if (compact) 10.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -81,9 +84,9 @@ fun UniversalMediaCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "🎵 ${mediaState?.appLabel ?: "Universal Media"}",
+                    text = mediaState?.appLabel ?: "Điều khiển Nhạc",
                     color = palette.progressCyan,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -97,9 +100,9 @@ fun UniversalMediaCard(
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "DUCK 25%",
+                            text = "GIẢM ÂM 25%",
                             color = palette.warningBannerFg,
-                            fontSize = 9.sp,
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                     }
@@ -115,8 +118,8 @@ fun UniversalMediaCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = mediaState?.title ?: "Chưa phát nhạc (Spotify / YT Music)",
-                            color = Color.White,
-                            fontSize = 12.sp,
+                            color = palette.textPrimary,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -125,61 +128,63 @@ fun UniversalMediaCard(
                             Text(
                                 text = mediaState?.artist.orEmpty(),
                                 color = palette.textSecondary,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        CompactMediaBtn("⏮") { onMediaAction(MediaAction.PREVIOUS) }
-                        CompactMediaBtn(
-                            label = if (mediaState?.isPlaying == true) "⏸" else "▶",
-                            highlighted = true
-                        ) { onMediaAction(MediaAction.PLAY_PAUSE) }
-                        CompactMediaBtn("⏭") { onMediaAction(MediaAction.NEXT) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CompactMediaBtn(onClick = { onMediaAction(MediaAction.PREVIOUS) }) {
+                            HudMediaPrevIcon(palette.textPrimary, Modifier.size(18.dp))
+                        }
+                        CompactMediaBtn(highlighted = true, onClick = { onMediaAction(MediaAction.PLAY_PAUSE) }) {
+                            HudMediaPlayPauseIcon(mediaState?.isPlaying == true, Color.White, Modifier.size(18.dp))
+                        }
+                        CompactMediaBtn(onClick = { onMediaAction(MediaAction.NEXT) }) {
+                            HudMediaNextIcon(palette.textPrimary, Modifier.size(18.dp))
+                        }
                     }
                 }
             } else {
                 Text(
                     text = mediaState?.title ?: "Chưa phát nhạc (Spotify / YT Music / Zing MP3)",
-                    color = Color.White,
-                    fontSize = 13.sp,
+                    color = palette.textPrimary,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (!mediaState?.artist.isNullOrBlank()) {
-                    Text(mediaState?.artist.orEmpty(), color = palette.textSecondary, fontSize = 11.sp, maxLines = 1)
+                    Text(mediaState?.artist.orEmpty(), color = palette.textSecondary, fontSize = 12.sp, maxLines = 1)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { onMediaAction(MediaAction.PREVIOUS) },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                    ) { Text("⏮", fontSize = 18.sp) }
+                    ) { HudMediaPrevIcon(palette.textPrimary, Modifier.size(20.dp)) }
                     Button(
                         onClick = { onMediaAction(MediaAction.PLAY_PAUSE) },
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.streetPillBg),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.routePolyline),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                    ) { Text(if (mediaState?.isPlaying == true) "⏸" else "▶", fontSize = 18.sp, color = Color.White) }
+                    ) { HudMediaPlayPauseIcon(mediaState?.isPlaying == true, Color.White, Modifier.size(20.dp)) }
                     OutlinedButton(
                         onClick = { onMediaAction(MediaAction.NEXT) },
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                    ) { Text("⏭", fontSize = 18.sp) }
+                    ) { HudMediaNextIcon(palette.textPrimary, Modifier.size(20.dp)) }
                 }
             }
 
-            // Progress bar & timestamps
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(Color(0xFF2D333B))
+                        .background(palette.divider)
                 ) {
                     Box(
                         modifier = Modifier
@@ -196,13 +201,13 @@ fun UniversalMediaCard(
                         Text(
                             formatMediaDuration(mediaState?.positionMs ?: 0L),
                             color = palette.textSecondary,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                         Text(
                             formatMediaDuration(mediaState?.durationMs ?: 0L),
                             color = palette.textSecondary,
-                            fontSize = 9.sp,
+                            fontSize = 10.sp,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
                     }
@@ -213,17 +218,22 @@ fun UniversalMediaCard(
 }
 
 @Composable
-private fun CompactMediaBtn(label: String, highlighted: Boolean = false, onClick: () -> Unit) {
+private fun CompactMediaBtn(
+    highlighted: Boolean = false,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
     val palette = LocalCoolwalkPalette.current
     Box(
         modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
             .background(if (highlighted) palette.routePolyline else palette.streetPillBg)
+            .border(1.dp, if (highlighted) Color.Transparent else palette.cardBorder, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        icon()
     }
 }
 
@@ -249,26 +259,48 @@ fun QuickDestinationAndPipCard(
     Surface(
         color = palette.overlayCardBg,
         shape = RoundedCornerShape(20.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(20.dp))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "ZERO-API NAVIGATION (mode=${preferredTravelMode.gmapsCode})",
-                color = palette.accentMoto,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Điểm đến nhanh",
+                    color = palette.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(palette.accentMoto.copy(alpha = 0.2f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        preferredTravelMode.displayNameVi,
+                        color = palette.accentMoto,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = destinationInput,
                 onValueChange = onDestinationInputChanged,
-                placeholder = { Text("Link maps.app.goo.gl, geo:, địa chỉ...", fontSize = 12.sp, color = palette.textSecondary) },
+                placeholder = { Text("Dán link Google Maps, tọa độ, địa chỉ...", fontSize = 12.5.sp, color = palette.textSecondary) },
+                leadingIcon = { HudSearchIcon(palette.textSecondary, Modifier.size(18.dp)) },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
+                    focusedTextColor = palette.textPrimary,
+                    unfocusedTextColor = palette.textPrimary,
                     focusedBorderColor = palette.routePolyline,
-                    unfocusedBorderColor = palette.divider,
+                    unfocusedBorderColor = palette.cardBorder,
                     cursorColor = palette.etaAccentGreen
                 ),
                 modifier = Modifier.fillMaxWidth()
@@ -282,20 +314,20 @@ fun QuickDestinationAndPipCard(
                     },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 52.dp)
-                ) { Text("📋 Dán", color = Color.White, fontSize = 12.sp) }
+                ) { Text("Dán", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
 
                 Button(
                     onClick = { onLaunchGoogleMapsNav(destinationInput, preferredTravelMode) },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.routePolyline),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 52.dp)
-                ) { Text("🚀 Đi ngay", fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                ) { Text("Đi ngay", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp) }
 
                 OutlinedButton(
                     onClick = { onLaunchWazeHandoff(destinationInput) },
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.heightIn(min = 52.dp)
-                ) { Text("🚓 Waze", color = Color.White, fontSize = 12.sp) }
+                ) { Text("Waze", color = palette.textPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
             }
 
             Row(
@@ -307,24 +339,24 @@ fun QuickDestinationAndPipCard(
                 TravelMode.entries.forEach { mode ->
                     val selected = mode == preferredTravelMode
                     val label = when (mode) {
-                        TravelMode.TWO_WHEELER -> "🛵 Xe máy (l)"
-                        TravelMode.CAR -> "🚗 Ô tô (d)"
-                        TravelMode.WALK -> "🚶 Đi bộ (w)"
-                        TravelMode.BICYCLE -> "🚲 Xe đạp (b)"
+                        TravelMode.TWO_WHEELER -> "Xe máy"
+                        TravelMode.CAR -> "Ô tô"
+                        TravelMode.WALK -> "Đi bộ"
+                        TravelMode.BICYCLE -> "Xe đạp"
                     }
                     Box(
                         modifier = Modifier
-                            .heightIn(min = 42.dp)
+                            .heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (selected) palette.accentMoto else palette.streetPillBg)
                             .clickable { onSelectTravelMode(mode) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            color = if (selected) Color.Black else Color.White,
-                            fontSize = 11.sp,
+                            color = if (selected) Color.Black else palette.textPrimary,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -336,12 +368,12 @@ fun QuickDestinationAndPipCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Tự quay về HUD (Google Maps PiP)", color = Color.White, fontSize = 11.sp)
+                Text("Tự quay về HUD (Maps PiP)", color = palette.textPrimary, fontSize = 12.sp)
                 Switch(checked = autoPipCoexistence, onCheckedChange = onToggleAutoPip)
             }
 
             if (!routingStatusMessage.isNullOrBlank()) {
-                Text(routingStatusMessage, color = palette.progressCyan, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(routingStatusMessage, color = palette.progressCyan, fontSize = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
 
             HorizontalDivider(color = palette.divider)
@@ -355,33 +387,53 @@ fun QuickDestinationAndPipCard(
                 savedPlaces.forEach { place ->
                     Row(
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
                             .background(palette.streetPillBg)
-                            .clickable { onLaunchGoogleMapsNav(place.rawQueryOrAddress, place.preferredMode) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp)),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("${place.iconEmoji} ${place.title}", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            text = "✕",
-                            color = palette.textSecondary,
-                            fontSize = 11.sp,
-                            modifier = Modifier.clickable { onDeleteSavedPlace(place.id) }
+                        Row(
+                            modifier = Modifier
+                                .clickable { onLaunchGoogleMapsNav(place.rawQueryOrAddress, place.preferredMode) }
+                                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${place.iconEmoji} ${place.title}",
+                                color = palette.textPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(24.dp)
+                                .background(palette.divider)
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clickable { onDeleteSavedPlace(place.id) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            HudCloseIcon(tint = palette.textSecondary, modifier = Modifier.size(12.dp))
+                        }
                     }
                 }
                 Box(
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.routePolyline.copy(alpha = 0.35f))
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(palette.routePolyline.copy(alpha = 0.16f))
+                        .border(1.dp, palette.routePolyline.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                         .clickable(onClick = onOpenAddPlaceDialog)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("+ Lưu", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("+ Lưu", color = palette.routePolyline, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -398,14 +450,20 @@ fun CoolwalkOrientationDialog(
 ) {
     val palette = LocalCoolwalkPalette.current
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = palette.overlayCardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            color = palette.overlayCardBg,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(22.dp))
+        ) {
             Column(
                 modifier = Modifier
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Xoay 4 hướng (0°/90°/180°/270°)", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Xoay màn hình 4 hướng", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 
                 OrientationMode.entries.chunked(2).forEach { rowModes ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,19 +471,18 @@ fun CoolwalkOrientationDialog(
                             val selected = state.selectedMode == mode
                             val isUsbUp = mode == OrientationMode.LOCK_REVERSE_PORTRAIT_180
                             val bg = when {
-                                selected -> palette.routePolyline.copy(alpha = 0.35f)
-                                isUsbUp -> Color(0xFF1E293B)
+                                selected -> palette.routePolyline.copy(alpha = if (palette.isDark) 0.30f else 0.14f)
                                 else -> palette.streetPillBg
                             }
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 64.dp)
+                                    .heightIn(min = 66.dp)
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(bg)
                                     .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) palette.routePolyline else if (isUsbUp) palette.accentMoto else palette.divider,
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) palette.routePolyline else if (isUsbUp) palette.accentMoto else palette.cardBorder,
                                         shape = RoundedCornerShape(14.dp)
                                     )
                                     .clickable { onSelectMode(mode) }
@@ -439,8 +496,8 @@ fun CoolwalkOrientationDialog(
                                 ) {
                                     Text(
                                         text = if (isUsbUp) "180° USB ▲" else mode.shortLabel,
-                                        color = if (isUsbUp) palette.accentMoto else Color.White,
-                                        fontSize = 12.sp,
+                                        color = if (isUsbUp) palette.accentMoto else palette.textPrimary,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     if (selected) Text("✓", color = palette.etaAccentGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -448,7 +505,7 @@ fun CoolwalkOrientationDialog(
                                 Text(
                                     text = mode.descriptionVi,
                                     color = palette.textSecondary,
-                                    fontSize = 10.sp,
+                                    fontSize = 10.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -460,15 +517,15 @@ fun CoolwalkOrientationDialog(
 
                 HorizontalDivider(color = palette.divider)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ép cảm biến 4 hướng", color = Color.White, fontSize = 12.sp)
+                    Text("Ép cảm biến 4 hướng", color = palette.textPrimary, fontSize = 12.5.sp)
                     Switch(checked = state.forceSensorWhenHudActive, onCheckedChange = onToggleForceSensor)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tự khóa khi > 15 km/h", color = Color.White, fontSize = 12.sp)
+                    Text("Tự khóa khi > 15 km/h", color = palette.textPrimary, fontSize = 12.5.sp)
                     Switch(checked = state.autoLockAboveSpeedKmh > 0, onCheckedChange = { onSetAutoLockSpeed(if (it) 15 else 0) })
                 }
                 Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) {
-                    Text("Đóng")
+                    Text("Đóng", color = Color.White)
                 }
             }
         }
@@ -483,9 +540,15 @@ fun SpeedLimitPresetDialog(
 ) {
     val palette = LocalCoolwalkPalette.current
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = palette.overlayCardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
+        Surface(
+            color = palette.overlayCardBg,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(22.dp))
+        ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Chọn giới hạn tốc độ (km/h)", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Chọn giới hạn tốc độ (km/h)", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 SPEED_LIMIT_PRESETS_VN.chunked(3).forEach { row ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -500,7 +563,7 @@ fun SpeedLimitPresetDialog(
                                     .background(if (isSelected) palette.speedLimitRing else Color.White)
                                     .border(
                                         width = 6.dp,
-                                        color = if (isSelected) Color.White else palette.speedLimitRing,
+                                        color = if (isSelected) palette.textPrimary else palette.speedLimitRing,
                                         shape = CircleShape
                                     )
                                     .clickable { onSelect(preset) },
@@ -519,7 +582,7 @@ fun SpeedLimitPresetDialog(
                     }
                 }
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Đóng", color = Color.White)
+                    Text("Đóng", color = palette.textPrimary)
                 }
             }
         }
@@ -538,19 +601,30 @@ fun AddSavedPlaceDialog(
     var address by remember { mutableStateOf("") }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        focusedLabelColor = palette.progressCyan,
+        focusedTextColor = palette.textPrimary,
+        unfocusedTextColor = palette.textPrimary,
+        focusedLabelColor = palette.routePolyline,
         unfocusedLabelColor = palette.textSecondary,
         focusedBorderColor = palette.routePolyline,
-        unfocusedBorderColor = palette.divider,
+        unfocusedBorderColor = palette.cardBorder,
         cursorColor = palette.etaAccentGreen
     )
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(color = palette.overlayCardBg, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Thêm địa điểm yêu thích", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            color = palette.overlayCardBg,
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(22.dp))
+        ) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Thêm địa điểm yêu thích", color = palette.textPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
 
                 Row(
                     modifier = Modifier
@@ -562,7 +636,7 @@ fun AddSavedPlaceDialog(
                         val selected = emoji == preset
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(46.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(if (selected) palette.routePolyline else palette.streetPillBg)
                                 .clickable { emoji = preset },
@@ -583,8 +657,8 @@ fun AddSavedPlaceDialog(
                 )
                 OutlinedTextField(
                     value = emoji,
-                    onValueChange = { emoji = it.take(2) },
-                    label = { Text("Emoji tùy chỉnh") },
+                    onValueChange = { emoji = if (it.isBlank()) "" else extractFirstGrapheme(it, emoji) },
+                    label = { Text("Biểu tượng (1 emoji)") },
                     singleLine = true,
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
@@ -599,7 +673,7 @@ fun AddSavedPlaceDialog(
                 )
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
-                        Text("Hủy", color = Color.White)
+                        Text("Hủy", color = palette.textPrimary)
                     }
                     Button(
                         onClick = {

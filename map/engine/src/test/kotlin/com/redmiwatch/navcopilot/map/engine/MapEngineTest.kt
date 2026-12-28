@@ -64,4 +64,12 @@ class MapEngineTest {
         controller.recenter()
         assertTrue(controller.isFollowingVehicle.value)
     }
+
+    @Test
+    fun vehiclePuckGeoJsonUsesLngLatAndNormalizedBearing() {
+        val json = GnaviWazeMapStyleBuilder.buildVehiclePuckGeoJson(10.7505, 106.6664, -30f)
+        assertTrue(json.contains("\"type\":\"Point\""))
+        assertTrue(json.contains("[106.666400,10.750500]"))
+        assertTrue(json.contains("\"bearing\":330.0"))
+    }
 }

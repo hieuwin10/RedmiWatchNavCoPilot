@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +61,7 @@ fun GnaviWazeMapLibreCanvas(
     val context = LocalContext.current
     @Suppress("DEPRECATION")
     val lifecycleOwner = LocalLifecycleOwner.current
+    val isFollowing by cameraController.isFollowingVehicle.collectAsState()
 
     var mapLibreRef by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
@@ -110,7 +112,10 @@ fun GnaviWazeMapLibreCanvas(
             installRouteAndHazardLayers(
                 style = style,
                 routePoints = routePoints,
-                hazardPins = hazardPins
+                hazardPins = hazardPins,
+                vehicleLat = vehicleLat,
+                vehicleLng = vehicleLng,
+                bearingDegrees = bearingDegrees
             )
             styleReady = true
             cameraController.updateCameraIfFollowing(
@@ -140,6 +145,13 @@ fun GnaviWazeMapLibreCanvas(
     LaunchedEffect(mapLibreRef, styleReady, vehicleLat, vehicleLng, bearingDegrees) {
         val map = mapLibreRef ?: return@LaunchedEffect
         if (!styleReady) return@LaunchedEffect
+        val source = map.style?.getSourceAs<GeoJsonSource>(GnaviWazeMapStyleBuilder.VEHICLE_SOURCE_ID)
+        source?.setGeoJson(GnaviWazeMapStyleBuilder.buildVehiclePuckGeoJson(vehicleLat, vehicleLng, bearingDegrees))
+    }
+
+    LaunchedEffect(mapLibreRef, styleReady, isFollowing, vehicleLat, vehicleLng, bearingDegrees) {
+        val map = mapLibreRef ?: return@LaunchedEffect
+        if (!styleReady || !isFollowing) return@LaunchedEffect
         cameraController.updateCameraIfFollowing(
             map = map,
             lat = vehicleLat,
@@ -177,7 +189,10 @@ fun GnaviWazeMapLibreCanvas(
 private fun installRouteAndHazardLayers(
     style: Style,
     routePoints: List<RouteLatLng>,
-    hazardPins: List<MapHazardPin>
+    hazardPins: List<MapHazardPin>,
+    vehicleLat: Double,
+    vehicleLng: Double,
+    bearingDegrees: Float
 ) {
     val routeSource = GeoJsonSource(
         GnaviWazeMapStyleBuilder.ROUTE_SOURCE_ID,
@@ -252,6 +267,49 @@ private fun installRouteAndHazardLayers(
         PropertyFactory.textIgnorePlacement(true)
     )
     style.addLayerAbove(hazardLabelLayer, GnaviWazeMapStyleBuilder.WAZE_HAZARD_CIRCLE_LAYER_ID)
+
+    val vehicleSource = GeoJsonSource(
+        GnaviWazeMapStyleBuilder.VEHICLE_SOURCE_ID,
+        GnaviWazeMapStyleBuilder.buildVehiclePuckGeoJson(vehicleLat, vehicleLng, bearingDegrees)
+    )
+    style.addSource(vehicleSource)
+
+    val vehicleHaloLayer = CircleLayer(
+        GnaviWazeMapStyleBuilder.VEHICLE_HALO_LAYER_ID,
+        GnaviWazeMapStyleBuilder.VEHICLE_SOURCE_ID
+    ).withProperties(
+        PropertyFactory.circleRadius(20f),
+        PropertyFactory.circleColor("#1A73E8"),
+        PropertyFactory.circleOpacity(0.24f),
+        PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+    )
+    style.addLayerAbove(vehicleHaloLayer, GnaviWazeMapStyleBuilder.WAZE_HAZARD_LAYER_ID)
+
+    val vehicleCoreLayer = CircleLayer(
+        GnaviWazeMapStyleBuilder.VEHICLE_CORE_LAYER_ID,
+        GnaviWazeMapStyleBuilder.VEHICLE_SOURCE_ID
+    ).withProperties(
+        PropertyFactory.circleRadius(10f),
+        PropertyFactory.circleColor("#1A73E8"),
+        PropertyFactory.circleStrokeColor("#FFFFFF"),
+        PropertyFactory.circleStrokeWidth(2.5f),
+        PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP)
+    )
+    style.addLayerAbove(vehicleCoreLayer, GnaviWazeMapStyleBuilder.VEHICLE_HALO_LAYER_ID)
+
+    val vehicleArrowLayer = SymbolLayer(
+        GnaviWazeMapStyleBuilder.VEHICLE_ARROW_LAYER_ID,
+        GnaviWazeMapStyleBuilder.VEHICLE_SOURCE_ID
+    ).withProperties(
+        PropertyFactory.textField("▲"),
+        PropertyFactory.textColor("#FFFFFF"),
+        PropertyFactory.textSize(10f),
+        PropertyFactory.textRotate(Expression.get("bearing")),
+        PropertyFactory.textRotationAlignment(Property.TEXT_ROTATION_ALIGNMENT_MAP),
+        PropertyFactory.textAllowOverlap(true),
+        PropertyFactory.textIgnorePlacement(true)
+    )
+    style.addLayerAbove(vehicleArrowLayer, GnaviWazeMapStyleBuilder.VEHICLE_CORE_LAYER_ID)
 }
 
 @Composable

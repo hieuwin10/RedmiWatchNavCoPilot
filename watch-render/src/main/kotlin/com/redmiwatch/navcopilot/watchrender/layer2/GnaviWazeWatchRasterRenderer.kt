@@ -9,18 +9,29 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import com.redmiwatch.navcopilot.core.model.CockpitViewTab
 import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.RawRgbaBitmap
 import com.redmiwatch.navcopilot.core.model.TacticalNavSnapshot
+import com.redmiwatch.navcopilot.core.model.WatchCardScenario
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import java.io.ByteArrayOutputStream
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** Pure-JVM point in meters relative to the rider anchor (0,0), Heading-Up. */
+/** Pure-JVM geographic coordinate used to project real GPS routes onto the watch viewport. */
+data class GeoPoint(
+    val lat: Double,
+    val lng: Double
+)
+
+/** Pure-JVM point in meters relative to the rider anchor (0,0), Heading-Up (-Y = ahead). */
 data class LocalRoutePoint(
     val x: Float,
     val y: Float
@@ -30,7 +41,8 @@ data class LocalRouteGeometry(
     val routePolylineMeters: List<LocalRoutePoint>,
     val majorRoadsMeters: List<List<LocalRoutePoint>> = emptyList(),
     val minorRoadsMeters: List<List<LocalRoutePoint>> = emptyList(),
-    val hazardPointMeters: LocalRoutePoint? = null
+    val hazardPointMeters: LocalRoutePoint? = null,
+    val destinationPointMeters: LocalRoutePoint? = null
 )
 
 data class RasterMapFrame(
@@ -65,9 +77,12 @@ data class RasterMapFrame(
 }
 
 /**
- * Layer 2 Full-Color 410x502 AMOLED Gnavi x Waze Mod raster renderer for Redmi Watch 5 Lite.
- * Supports 4-way WatchDisplayRotation (switching portrait 410x502 <-> landscape 502x410),
- * Day Google Maps / Night AMOLED palettes, and a pure-JVM software fallback for unit tests.
+ * Layer 2 Hero Full-Color 410x502 AMOLED Map Renderer for Redmi Watch 5 Lite.
+ * - Zero fake chrome (no bottom tab switcher, no fake recenter button).
+ * - Motorcycle-readable typography sized for 1.96" 332 PPI displays (R=48px corner-safe).
+ * - Real GPS Heading-Up route projector + rich geometric fallback for all 24 maneuvers.
+ * - Full 4-way WatchDisplayRotation (portrait 410x502 <-> landscape 502x410).
+ * - Pure-JVM software rasterizer fallback for unit tests and headless verification.
  */
 class GnaviWazeWatchRasterRenderer {
 
@@ -75,138 +90,383 @@ class GnaviWazeWatchRasterRenderer {
         const val WATCH_WIDTH = 410
         const val WATCH_HEIGHT = 502
         const val CORNER_RADIUS = 48f
-        private const val RIDER_ANCHOR_X = 205f
-        private const val RIDER_ANCHOR_Y = 308f
-        private const val PIXELS_PER_METER = 0.85f
+        private const val METERS_PER_DEGREE_LAT = 111_320.0
     }
 
     fun computeOrientedLayoutSize(rotation: WatchDisplayRotation): Pair<Int, Int> =
         if (rotation.isLandscapeWatch) WATCH_HEIGHT to WATCH_WIDTH else WATCH_WIDTH to WATCH_HEIGHT
 
-    fun synthesizeFallbackGeometry(snapshot: TacticalNavSnapshot): LocalRouteGeometry {
-        val turnDistY = snapshot.distanceToTurnMeters.coerceIn(35, 190).toFloat()
-        val route = when (snapshot.maneuver) {
-            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT ->
-                listOf(LocalRoutePoint(0f, 35f), LocalRoutePoint(0f, -turnDistY), LocalRoutePoint(-130f, -turnDistY))
-            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT ->
-                listOf(LocalRoutePoint(0f, 35f), LocalRoutePoint(0f, -turnDistY), LocalRoutePoint(130f, -turnDistY))
-            ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT, ManeuverType.SLIGHT_RIGHT ->
-                listOf(LocalRoutePoint(0f, 35f), LocalRoutePoint(0f, -turnDistY * 0.6f), LocalRoutePoint(95f, -turnDistY * 1.3f))
-            ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT, ManeuverType.SLIGHT_LEFT ->
-                listOf(LocalRoutePoint(0f, 35f), LocalRoutePoint(0f, -turnDistY * 0.6f), LocalRoutePoint(-95f, -turnDistY * 1.3f))
-            else -> listOf(LocalRoutePoint(0f, 35f), LocalRoutePoint(0f, -210f))
-        }
-        val majors = listOf(listOf(LocalRoutePoint(-180f, -turnDistY), LocalRoutePoint(180f, -turnDistY)))
-        val minors = listOf(listOf(LocalRoutePoint(-160f, -45f), LocalRoutePoint(160f, -85f)))
-        val hazardPt = snapshot.wazeHazard?.let { LocalRoutePoint(0f, -it.distanceMeters.coerceIn(30, 150).toFloat()) }
-        return LocalRouteGeometry(route, majors, minors, hazardPt)
+    /** Dynamic tactical zoom keeping turns framed comfortably inside the open map viewport. */
+    fun computePixelsPerMeter(distanceToTurnMeters: Int): Float = when {
+        distanceToTurnMeters in 1..80 -> 1.35f
+        distanceToTurnMeters in 81..220 -> 0.95f
+        else -> 0.62f
     }
 
     /**
-     * Pure-JVM software rasterizer drawing the 6-zone Gnavi x Waze Mod AMOLED frame into RawRgbaBitmap.
-     * Used directly in unit tests and as a guaranteed fallback if Android Bitmap creation is unavailable.
+     * Projects geographic route/hazard coordinates into local Heading-Up meter space
+     * relative to (vehicleLat, vehicleLng), where -Y points straight ahead along bearingDegrees.
+     * Returns null if fewer than 2 valid route points fall near the visible range.
+     */
+    fun projectRouteToLocalMeters(
+        vehicleLat: Double,
+        vehicleLng: Double,
+        bearingDegrees: Float,
+        routePoints: List<GeoPoint>,
+        hazardPoints: List<GeoPoint> = emptyList(),
+        maxRangeMeters: Float = 260f
+    ): LocalRouteGeometry? {
+        if (routePoints.size < 2 || !vehicleLat.isFinite() || !vehicleLng.isFinite()) return null
+        val cosLat = cos(Math.toRadians(vehicleLat)).coerceAtLeast(0.01)
+        val bearingRad = Math.toRadians(bearingDegrees.toDouble())
+        val cosB = cos(bearingRad)
+        val sinB = sin(bearingRad)
+
+        fun toLocal(pt: GeoPoint): LocalRoutePoint {
+            val dNorth = (pt.lat - vehicleLat) * METERS_PER_DEGREE_LAT
+            val dEast = (pt.lng - vehicleLng) * METERS_PER_DEGREE_LAT * cosLat
+            val right = dEast * cosB - dNorth * sinB
+            val forward = dEast * sinB + dNorth * cosB
+            return LocalRoutePoint(right.toFloat(), (-forward).toFloat())
+        }
+
+        val projected = routePoints
+            .filter { it.lat.isFinite() && it.lng.isFinite() }
+            .map(::toLocal)
+        if (projected.size < 2) return null
+
+        val clipped = clipPolylineToRange(projected, maxRangeMeters)
+        if (clipped.size < 2) return null
+
+        val nearestHazard = hazardPoints
+            .filter { it.lat.isFinite() && it.lng.isFinite() }
+            .map(::toLocal)
+            .filter { hypot(it.x.toDouble(), it.y.toDouble()) <= maxRangeMeters }
+            .minByOrNull { hypot(it.x.toDouble(), it.y.toDouble()) }
+
+        val destPoint = projected.lastOrNull()?.takeIf {
+            hypot(it.x.toDouble(), it.y.toDouble()) <= maxRangeMeters
+        }
+
+        return LocalRouteGeometry(
+            routePolylineMeters = clipped,
+            majorRoadsMeters = emptyList(),
+            minorRoadsMeters = emptyList(),
+            hazardPointMeters = nearestHazard,
+            destinationPointMeters = destPoint
+        )
+    }
+
+    private fun clipPolylineToRange(points: List<LocalRoutePoint>, maxRangeMeters: Float): List<LocalRoutePoint> {
+        val out = mutableListOf<LocalRoutePoint>()
+        for (i in 0 until points.lastIndex) {
+            val a = points[i]
+            val b = points[i + 1]
+            val aIn = hypot(a.x.toDouble(), a.y.toDouble()) <= maxRangeMeters
+            val bIn = hypot(b.x.toDouble(), b.y.toDouble()) <= maxRangeMeters
+            if (!aIn && !bIn) continue
+            val ca = clampPointToRadius(a, maxRangeMeters)
+            val cb = clampPointToRadius(b, maxRangeMeters)
+            if (out.isEmpty() || out.last() != ca) out.add(ca)
+            if (out.last() != cb) out.add(cb)
+        }
+        return out
+    }
+
+    private fun clampPointToRadius(pt: LocalRoutePoint, radius: Float): LocalRoutePoint {
+        val d = hypot(pt.x.toDouble(), pt.y.toDouble()).toFloat()
+        if (d <= radius || d <= 0.001f) return pt
+        val scale = radius / d
+        return LocalRoutePoint(pt.x * scale, pt.y * scale)
+    }
+
+    /** Synthesizes clean tactical Heading-Up geometry for every ManeuverType family. */
+    fun synthesizeFallbackGeometry(snapshot: TacticalNavSnapshot): LocalRouteGeometry {
+        val pxPerM = computePixelsPerMeter(snapshot.distanceToTurnMeters)
+        val turnDistY = (95f / pxPerM).coerceIn(55f, 165f)
+        val crossHalfW = (170f / pxPerM).coerceIn(110f, 260f)
+        val entryBackY = (55f / pxPerM).coerceIn(35f, 95f)
+        val farAheadY = turnDistY + (100f / pxPerM).coerceIn(60f, 160f)
+
+        val majors = mutableListOf<List<LocalRoutePoint>>()
+        val minors = mutableListOf<List<LocalRoutePoint>>()
+        val route: List<LocalRoutePoint>
+        var destPoint: LocalRoutePoint? = null
+
+        when (snapshot.maneuver) {
+            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> {
+                val chamfer = turnDistY * 0.22f
+                val endY = if (snapshot.maneuver == ManeuverType.SHARP_RIGHT) -turnDistY * 0.58f else -turnDistY
+                route = listOf(
+                    LocalRoutePoint(0f, entryBackY),
+                    LocalRoutePoint(0f, -turnDistY + chamfer),
+                    LocalRoutePoint(chamfer * 0.6f, -turnDistY + chamfer * 0.2f),
+                    LocalRoutePoint(chamfer * 1.4f, -turnDistY),
+                    LocalRoutePoint(crossHalfW * 0.78f, endY)
+                )
+                majors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY), LocalRoutePoint(crossHalfW, -turnDistY))
+                majors += listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, -farAheadY))
+                minors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.35f), LocalRoutePoint(crossHalfW, -turnDistY * 0.35f))
+            }
+
+            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> {
+                val chamfer = turnDistY * 0.22f
+                val endY = if (snapshot.maneuver == ManeuverType.SHARP_LEFT) -turnDistY * 0.58f else -turnDistY
+                route = listOf(
+                    LocalRoutePoint(0f, entryBackY),
+                    LocalRoutePoint(0f, -turnDistY + chamfer),
+                    LocalRoutePoint(-chamfer * 0.6f, -turnDistY + chamfer * 0.2f),
+                    LocalRoutePoint(-chamfer * 1.4f, -turnDistY),
+                    LocalRoutePoint(-crossHalfW * 0.78f, endY)
+                )
+                majors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY), LocalRoutePoint(crossHalfW, -turnDistY))
+                majors += listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, -farAheadY))
+                minors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.35f), LocalRoutePoint(crossHalfW, -turnDistY * 0.35f))
+            }
+
+            ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> {
+                val splitY = -turnDistY * 0.55f
+                route = listOf(
+                    LocalRoutePoint(0f, entryBackY),
+                    LocalRoutePoint(0f, splitY),
+                    LocalRoutePoint(crossHalfW * 0.36f, -turnDistY),
+                    LocalRoutePoint(crossHalfW * 0.60f, -farAheadY * 0.92f)
+                )
+                // Main highway trunk continuing straight/left branch
+                majors += listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, -farAheadY))
+                majors += listOf(LocalRoutePoint(0f, splitY), LocalRoutePoint(-crossHalfW * 0.55f, -farAheadY * 0.92f))
+                minors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.2f), LocalRoutePoint(crossHalfW, -turnDistY * 0.2f))
+            }
+
+            ManeuverType.SLIGHT_LEFT, ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> {
+                val splitY = -turnDistY * 0.55f
+                route = listOf(
+                    LocalRoutePoint(0f, entryBackY),
+                    LocalRoutePoint(0f, splitY),
+                    LocalRoutePoint(-crossHalfW * 0.36f, -turnDistY),
+                    LocalRoutePoint(-crossHalfW * 0.60f, -farAheadY * 0.92f)
+                )
+                majors += listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, -farAheadY))
+                majors += listOf(LocalRoutePoint(0f, splitY), LocalRoutePoint(crossHalfW * 0.55f, -farAheadY * 0.92f))
+                minors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.2f), LocalRoutePoint(crossHalfW, -turnDistY * 0.2f))
+            }
+
+            ManeuverType.ROUNDABOUT_EXIT_1,
+            ManeuverType.ROUNDABOUT_EXIT_2,
+            ManeuverType.ROUNDABOUT_EXIT_3,
+            ManeuverType.ROUNDABOUT_EXIT_4,
+            ManeuverType.ROUNDABOUT_EXIT_5,
+            ManeuverType.ROUNDABOUT_GENERIC -> {
+                val centerY = -turnDistY * 0.92f
+                val ringR = (38f / pxPerM).coerceIn(26f, 56f)
+                val ring = (0..16).map { i ->
+                    val ang = i * (2.0 * PI / 16.0)
+                    LocalRoutePoint((cos(ang) * ringR).toFloat(), centerY + (sin(ang) * ringR).toFloat())
+                }
+                majors += ring
+                // 4 radial spoke roads
+                majors += listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, centerY + ringR))
+                majors += listOf(LocalRoutePoint(0f, centerY - ringR), LocalRoutePoint(0f, -farAheadY))
+                majors += listOf(LocalRoutePoint(-crossHalfW, centerY), LocalRoutePoint(-ringR, centerY))
+                majors += listOf(LocalRoutePoint(ringR, centerY), LocalRoutePoint(crossHalfW, centerY))
+
+                val exitDeg = roundaboutExitAngleDeg(snapshot.maneuver)
+                var sweep = exitDeg - 90f
+                while (sweep > 0f) sweep -= 360f
+                if (sweep < -330f) sweep += 360f
+                val arcPts = mutableListOf(LocalRoutePoint(0f, entryBackY))
+                val steps = 10
+                for (s in 0..steps) {
+                    val deg = 90f + sweep * (s.toFloat() / steps)
+                    val rad = Math.toRadians(deg.toDouble())
+                    arcPts += LocalRoutePoint(
+                        (cos(rad) * ringR).toFloat(),
+                        centerY + (sin(rad) * ringR).toFloat()
+                    )
+                }
+                val exitRad = Math.toRadians(exitDeg.toDouble())
+                val exitLen = ringR + (58f / pxPerM).coerceIn(40f, 90f)
+                arcPts += LocalRoutePoint(
+                    (cos(exitRad) * exitLen).toFloat(),
+                    centerY + (sin(exitRad) * exitLen).toFloat()
+                )
+                route = arcPts
+            }
+
+            ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> {
+                val laneSign = if (snapshot.maneuver == ManeuverType.U_TURN_LEFT) -1f else 1f
+                val halfGap = (18f / pxPerM).coerceIn(13f, 28f)
+                val apexY = -turnDistY
+                val arcPts = mutableListOf(
+                    LocalRoutePoint(-laneSign * halfGap * 0.5f, entryBackY),
+                    LocalRoutePoint(-laneSign * halfGap * 0.5f, apexY)
+                )
+                for (s in 1..8) {
+                    val t = s / 8f
+                    val ang = t * PI
+                    val cx = laneSign * halfGap * 0.5f
+                    val x = cx - laneSign * (cos(ang) * halfGap).toFloat()
+                    val y = apexY - (sin(ang) * halfGap * 1.1f).toFloat()
+                    arcPts += LocalRoutePoint(x, y)
+                }
+                arcPts += LocalRoutePoint(laneSign * halfGap * 1.5f, entryBackY * 0.65f)
+                route = arcPts
+                // Divided dual-carriageway boulevard
+                majors += listOf(LocalRoutePoint(-halfGap, entryBackY), LocalRoutePoint(-halfGap, -farAheadY))
+                majors += listOf(LocalRoutePoint(halfGap, entryBackY), LocalRoutePoint(halfGap, -farAheadY))
+            }
+
+            ManeuverType.DESTINATION_ARRIVED -> {
+                destPoint = LocalRoutePoint(0f, -turnDistY * 0.78f)
+                route = listOf(LocalRoutePoint(0f, entryBackY), destPoint)
+                majors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.78f), LocalRoutePoint(crossHalfW, -turnDistY * 0.78f))
+            }
+
+            else -> {
+                route = listOf(LocalRoutePoint(0f, entryBackY), LocalRoutePoint(0f, -farAheadY))
+                majors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.85f), LocalRoutePoint(crossHalfW, -turnDistY * 0.85f))
+                minors += listOf(LocalRoutePoint(-crossHalfW, -turnDistY * 0.25f), LocalRoutePoint(crossHalfW, -turnDistY * 0.25f))
+            }
+        }
+
+        val hazardPt = snapshot.wazeHazard?.let { hz ->
+            val hy = -(hz.distanceMeters.coerceIn(30, 140) / 140f) * turnDistY * 0.82f
+            LocalRoutePoint(0f, hy)
+        }
+        return LocalRouteGeometry(route, majors, minors, hazardPt, destPoint)
+    }
+
+    /**
+     * Pure-JVM software rasterizer drawing the chrome-free Watch Map HUD into RawRgbaBitmap.
+     * Matches the exact Portrait 410x502 and Landscape 502x410 geometry without fake UI buttons.
      */
     fun renderSoftwarePreviewRgba(
         snapshot: TacticalNavSnapshot,
-        isNightMode: Boolean = false
+        isNightMode: Boolean = true
     ): RawRgbaBitmap {
         val (layoutW, layoutH) = computeOrientedLayoutSize(snapshot.watchDisplayRotation)
         val pixels = IntArray(layoutW * layoutH)
-        val bgColor = if (isNightMode) 0xFF0B101B.toInt() else 0xFFF8F4F0.toInt()
+        val isLandscape = layoutW > layoutH
+        val isStandby = isStandbySnapshot(snapshot)
+
+        val bgColor = if (isNightMode) 0xFF0B101B.toInt() else 0xFFF6F2EC.toInt()
+        val gridColor = if (isNightMode) 0xFF131C2B.toInt() else 0xFFE7E0D6.toInt()
         val majorRoad = if (isNightMode) 0xFF334155.toInt() else 0xFFFDE293.toInt()
         val minorRoad = if (isNightMode) 0xFF1E293B.toInt() else 0xFFFFFFFF.toInt()
         val routeBlue = 0xFF1A73E8.toInt()
-        val cardDark = 0xFF1C1C20.toInt()
-        val streetBg = 0xFF2A2B32.toInt()
+        val routeOutline = 0xFF0D47A1.toInt()
+        val cardBg = if (snapshot.scenario == WatchCardScenario.ARRIVAL || !isNightMode) {
+            0xFF0E6245.toInt()
+        } else {
+            0xFF121822.toInt()
+        }
+        val bottomCardBg = if (isNightMode) 0xFF121822.toInt() else 0xFFFFFFFF.toInt()
         val hazardRed = 0xFFDC2626.toInt()
         val limitRed = 0xFFE53935.toInt()
         val overspeedRed = 0xFFFF1744.toInt()
-        val green = 0xFF34A853.toInt()
+        val green = 0xFF00E676.toInt()
         val cyan = 0xFF00E5FF.toInt()
 
         fillRect(pixels, layoutW, layoutH, 0, 0, layoutW, layoutH, bgColor)
 
-        // Roads & primary Google blue route
-        val geometry = synthesizeFallbackGeometry(snapshot)
-        val anchorX = layoutW / 2f
-        val anchorY = layoutH * 0.62f
-        geometry.minorRoadsMeters.forEach { drawSoftPolyline(pixels, layoutW, layoutH, it, anchorX, anchorY, 8, minorRoad) }
-        geometry.majorRoadsMeters.forEach { drawSoftPolyline(pixels, layoutW, layoutH, it, anchorX, anchorY, 16, majorRoad) }
-        drawSoftPolyline(pixels, layoutW, layoutH, geometry.routePolylineMeters, anchorX, anchorY, 14, routeBlue)
+        // Subtle urban block grid
+        var gx = 38
+        while (gx < layoutW) {
+            fillRect(pixels, layoutW, layoutH, gx, 0, gx + 2, layoutH, gridColor)
+            gx += 64
+        }
+        var gy = 48
+        while (gy < layoutH) {
+            fillRect(pixels, layoutW, layoutH, 0, gy, layoutW, gy + 2, gridColor)
+            gy += 64
+        }
 
-        // Hazard pin on map
-        geometry.hazardPointMeters?.let { hp ->
-            drawSoftCircle(
-                pixels, layoutW, layoutH,
-                (anchorX + hp.x * PIXELS_PER_METER).roundToInt(),
-                (anchorY + hp.y * PIXELS_PER_METER).roundToInt(),
-                16,
-                limitRed
-            )
+        val hasHazard = snapshot.wazeHazard != null || snapshot.scenario == WatchCardScenario.OVERSPEED_WARNING
+        val pxPerM = computePixelsPerMeter(snapshot.distanceToTurnMeters)
+        val geometry = synthesizeFallbackGeometry(snapshot)
+        val anchorX = if (isLandscape) 188f else layoutW / 2f
+        val anchorY = if (isLandscape) 294f else if (hasHazard) 318f else 306f
+
+        if (!isStandby && snapshot.scenario != WatchCardScenario.MANUAL_SPEEDO) {
+            geometry.minorRoadsMeters.forEach {
+                drawSoftPolyline(pixels, layoutW, layoutH, it, anchorX, anchorY, pxPerM, 8, minorRoad)
+            }
+            geometry.majorRoadsMeters.forEach {
+                drawSoftPolyline(pixels, layoutW, layoutH, it, anchorX, anchorY, pxPerM, 16, majorRoad)
+            }
+            drawSoftPolyline(pixels, layoutW, layoutH, geometry.routePolylineMeters, anchorX, anchorY, pxPerM, 18, routeOutline)
+            drawSoftPolyline(pixels, layoutW, layoutH, geometry.routePolylineMeters, anchorX, anchorY, pxPerM, 12, routeBlue)
+
+            geometry.hazardPointMeters?.let { hp ->
+                drawSoftCircle(
+                    pixels, layoutW, layoutH,
+                    (anchorX + hp.x * pxPerM).roundToInt(),
+                    (anchorY + hp.y * pxPerM).roundToInt(),
+                    16,
+                    limitRed
+                )
+            }
+            geometry.destinationPointMeters?.let { dp ->
+                drawSoftCircle(
+                    pixels, layoutW, layoutH,
+                    (anchorX + dp.x * pxPerM).roundToInt(),
+                    (anchorY + dp.y * pxPerM).roundToInt(),
+                    14,
+                    green
+                )
+            }
+        } else if (snapshot.scenario == WatchCardScenario.FREE_DRIVE_RADAR) {
+            drawSoftCircle(pixels, layoutW, layoutH, anchorX.roundToInt(), anchorY.roundToInt(), 58, 0xFF134E4A.toInt())
         }
 
         // Rider puck
+        drawSoftCircle(pixels, layoutW, layoutH, anchorX.roundToInt(), anchorY.roundToInt(), 18, routeOutline)
         drawSoftCircle(pixels, layoutW, layoutH, anchorX.roundToInt(), anchorY.roundToInt(), 12, routeBlue)
 
-        val isLandscape = layoutW > layoutH
-
-        // Zone 1: Top GPS Pill
-        val gpsTop = if (isLandscape) 6 else 8
-        val gpsBottom = if (isLandscape) 30 else 32
-        fillRect(pixels, layoutW, layoutH, (layoutW * 0.30f).toInt(), gpsTop, (layoutW * 0.70f).toInt(), gpsBottom, cardDark)
-        drawSoftCircle(pixels, layoutW, layoutH, (layoutW * 0.35f).toInt(), (gpsTop + gpsBottom) / 2, 5, green)
-
-        // Zone 2: Dark maneuver card + inset street pill
         val limit = snapshot.speedLimitKmh ?: 50
         val speedBubbleColor = if (snapshot.currentSpeedKmh > limit) overspeedRed else routeBlue
-        if (isLandscape) {
-            fillRect(pixels, layoutW, layoutH, 12, 34, layoutW - 96, 136, cardDark)
-            fillRect(pixels, layoutW, layoutH, 22, 98, layoutW - 106, 128, streetBg)
-            if (snapshot.wazeHazard != null) {
-                fillRect(pixels, layoutW, layoutH, 12, 140, layoutW - 96, 174, hazardRed)
+
+        if (snapshot.scenario == WatchCardScenario.MANUAL_SPEEDO) {
+            fillRect(pixels, layoutW, layoutH, 42, layoutH / 2 - 92, layoutW - 42, layoutH / 2 + 92, bottomCardBg)
+            drawSoftCircle(pixels, layoutW, layoutH, layoutW / 2, layoutH / 2 - 10, 56, speedBubbleColor)
+            drawSoftCircle(pixels, layoutW, layoutH, layoutW - 92, layoutH / 2 - 58, 24, limitRed)
+            drawSoftCircle(pixels, layoutW, layoutH, layoutW - 92, layoutH / 2 - 58, 18, 0xFFFFFFFF.toInt())
+        } else if (isLandscape) {
+            // Merged top-left maneuver card
+            fillRect(pixels, layoutW, layoutH, 18, 14, 370, 110, cardBg)
+            drawSoftCircle(pixels, layoutW, layoutH, 344, 32, 5, green)
+            if (hasHazard) {
+                fillRect(pixels, layoutW, layoutH, 18, 116, 370, 150, hazardRed)
             }
-            // Zone 4: Speed limit ring + speed bubble on right column
-            val speedX = layoutW - 46
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, 66, 24, limitRed)
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, 66, 18, 0xFFFFFFFF.toInt())
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, 132, 26, speedBubbleColor)
-            // Zone 5: Bottom 3-column summary + green->cyan progress bar
-            val sumTop = layoutH - 98
-            fillRect(pixels, layoutW, layoutH, 14, sumTop, layoutW - 14, layoutH - 46, cardDark)
-            val progEnd = 30 + ((layoutW - 60) * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
-            fillRect(pixels, layoutW, layoutH, 30, layoutH - 56, layoutW - 30, layoutH - 50, 0xFF334155.toInt())
-            fillRect(pixels, layoutW, layoutH, 30, layoutH - 56, (progEnd + 30) / 2, layoutH - 50, green)
-            fillRect(pixels, layoutW, layoutH, (progEnd + 30) / 2, layoutH - 56, progEnd, layoutH - 50, cyan)
+            // Right telemetry column (corner-safe inset)
+            val speedX = 431
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 76, 25, limitRed)
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 76, 19, 0xFFFFFFFF.toInt())
+            drawSoftCircle(pixels, layoutW, layoutH, speedX, 148, 34, speedBubbleColor)
+            fillRect(pixels, layoutW, layoutH, 382, 198, 482, 386, bottomCardBg)
+            // Sleek bottom progress bar
+            val progEnd = 46 + (312 * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
+            fillRect(pixels, layoutW, layoutH, 46, 392, 358, 398, 0xFF334155.toInt())
+            fillRect(pixels, layoutW, layoutH, 46, 392, progEnd, 398, green)
         } else {
-            val cardBottom = (layoutH * 0.29f).toInt()
-            fillRect(pixels, layoutW, layoutH, 14, 38, layoutW - 14, cardBottom, cardDark)
-            fillRect(pixels, layoutW, layoutH, 26, cardBottom - 36, layoutW - 26, cardBottom - 8, streetBg)
-
-            // Zone 2b: Waze hazard banner
-            if (snapshot.wazeHazard != null) {
-                fillRect(pixels, layoutW, layoutH, 26, cardBottom + 4, layoutW - 26, cardBottom + 38, hazardRed)
+            // Merged top maneuver card (Portrait 410x502)
+            fillRect(pixels, layoutW, layoutH, 18, 14, 392, 124, cardBg)
+            drawSoftCircle(pixels, layoutW, layoutH, 328, 34, 5, green)
+            if (hasHazard) {
+                fillRect(pixels, layoutW, layoutH, 22, 130, 388, 166, hazardRed)
             }
-
-            // Zone 4: Speed limit ring + speed bubble
-            val speedX = 52
-            val limitY = (layoutH * 0.58f).toInt()
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 24, limitRed)
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY, 18, 0xFFFFFFFF.toInt())
-            drawSoftCircle(pixels, layoutW, layoutH, speedX, limitY + 58, 26, speedBubbleColor)
-
-            // Zone 5: Bottom 3-column summary + green->cyan progress bar
-            val sumTop = layoutH - 108
-            fillRect(pixels, layoutW, layoutH, 14, sumTop, layoutW - 14, layoutH - 50, cardDark)
-            val progEnd = 30 + ((layoutW - 60) * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
-            fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, layoutW - 30, layoutH - 54, 0xFF334155.toInt())
-            fillRect(pixels, layoutW, layoutH, 30, layoutH - 60, (progEnd + 30) / 2, layoutH - 54, green)
-            fillRect(pixels, layoutW, layoutH, (progEnd + 30) / 2, layoutH - 60, progEnd, layoutH - 54, cyan)
+            // Left floating speed stack above bottom card
+            drawSoftCircle(pixels, layoutW, layoutH, 54, 278, 26, limitRed)
+            drawSoftCircle(pixels, layoutW, layoutH, 54, 278, 20, 0xFFFFFFFF.toInt())
+            drawSoftCircle(pixels, layoutW, layoutH, 54, 346, 34, speedBubbleColor)
+            // Bottom compact trip card (corner-safe for R=48px)
+            fillRect(pixels, layoutW, layoutH, 22, 408, 388, 486, bottomCardBg)
+            val progEnd = 42 + (326 * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)).toInt()
+            fillRect(pixels, layoutW, layoutH, 42, 472, 368, 479, 0xFF334155.toInt())
+            fillRect(pixels, layoutW, layoutH, 42, 472, (progEnd + 42) / 2, 479, green)
+            fillRect(pixels, layoutW, layoutH, (progEnd + 42) / 2, 472, progEnd, 479, cyan)
         }
 
-        // Zone 6: Bottom 3-mode switcher
-        fillRect(pixels, layoutW, layoutH, (layoutW * 0.18f).toInt(), layoutH - 42, (layoutW * 0.82f).toInt(), layoutH - 6, cardDark)
-
-        // Rotate oriented buffer back into physical 410x502 panel when DEG_90/180/270
         val rotated = rotateRgbaBuffer(RawRgbaBitmap(layoutW, layoutH, pixels), snapshot.watchDisplayRotation)
         return applyRoundedCornerMask(rotated, CORNER_RADIUS)
     }
@@ -214,14 +474,29 @@ class GnaviWazeWatchRasterRenderer {
     fun renderFrame(
         snapshot: TacticalNavSnapshot,
         geometry: LocalRouteGeometry = synthesizeFallbackGeometry(snapshot),
-        isNightMode: Boolean = false
+        isNightMode: Boolean = true
+    ): RasterMapFrame = renderFrameInternal(snapshot, geometry, isNightMode, encodePng = true)
+
+    /** Renders a frame with optional PNG compression skipped for low-latency live HUD previews. */
+    fun renderFrameFast(
+        snapshot: TacticalNavSnapshot,
+        geometry: LocalRouteGeometry = synthesizeFallbackGeometry(snapshot),
+        isNightMode: Boolean = true,
+        encodePng: Boolean = false
+    ): RasterMapFrame = renderFrameInternal(snapshot, geometry, isNightMode, encodePng)
+
+    private fun renderFrameInternal(
+        snapshot: TacticalNavSnapshot,
+        geometry: LocalRouteGeometry,
+        isNightMode: Boolean,
+        encodePng: Boolean
     ): RasterMapFrame {
         val (layoutW, layoutH) = computeOrientedLayoutSize(snapshot.watchDisplayRotation)
         val androidBmp = runCatching {
             val base = Bitmap.createBitmap(layoutW, layoutH, Bitmap.Config.ARGB_8888) ?: return@runCatching null
             val canvas = Canvas(base)
             drawAndroidCanvas(canvas, layoutW, layoutH, snapshot, geometry, isNightMode)
-            val rotated = if (snapshot.watchDisplayRotation != WatchDisplayRotation.DEG_0) {
+            if (snapshot.watchDisplayRotation != WatchDisplayRotation.DEG_0) {
                 val matrix = android.graphics.Matrix().apply {
                     postRotate(snapshot.watchDisplayRotation.degrees.toFloat())
                 }
@@ -231,7 +506,6 @@ class GnaviWazeWatchRasterRenderer {
             } else {
                 base
             }
-            rotated
         }.getOrNull()
 
         if (androidBmp == null) {
@@ -249,9 +523,13 @@ class GnaviWazeWatchRasterRenderer {
 
         val pixels = IntArray(androidBmp.width * androidBmp.height)
         androidBmp.getPixels(pixels, 0, androidBmp.width, 0, 0, androidBmp.width, androidBmp.height)
-        val pngBytes = ByteArrayOutputStream().use { out ->
-            androidBmp.compress(Bitmap.CompressFormat.PNG, 90, out)
-            out.toByteArray()
+        val pngBytes = if (encodePng) {
+            ByteArrayOutputStream().use { out ->
+                androidBmp.compress(Bitmap.CompressFormat.PNG, 90, out)
+                out.toByteArray()
+            }
+        } else {
+            ByteArray(0)
         }
         return RasterMapFrame(
             width = androidBmp.width,
@@ -277,211 +555,432 @@ class GnaviWazeWatchRasterRenderer {
         }
         canvas.clipPath(clipPath)
 
-        val bgColor = if (isNightMode) Color.parseColor("#0B101B") else Color.parseColor("#F8F4F0")
+        val isLandscape = width > height
+        val isStandby = isStandbySnapshot(snapshot)
+        val hasHazard = snapshot.wazeHazard != null || snapshot.scenario == WatchCardScenario.OVERSPEED_WARNING
+        val pxPerM = computePixelsPerMeter(snapshot.distanceToTurnMeters)
+
+        val bgColor = if (isNightMode) Color.parseColor("#0B101B") else Color.parseColor("#F6F2EC")
+        val gridColor = if (isNightMode) Color.parseColor("#131D2E") else Color.parseColor("#E6DFD5")
+        val arcColor = if (isNightMode) Color.argb(42, 56, 189, 248) else Color.argb(50, 26, 115, 232)
         val majorRoadColor = if (isNightMode) Color.parseColor("#334155") else Color.parseColor("#FDE293")
         val majorBorderColor = if (isNightMode) Color.parseColor("#475569") else Color.parseColor("#F6AD55")
         val minorRoadColor = if (isNightMode) Color.parseColor("#1E293B") else Color.WHITE
         canvas.drawColor(bgColor)
 
-        val anchorX = if (width == WATCH_WIDTH) RIDER_ANCHOR_X else width / 2f
-        val anchorY = if (height == WATCH_HEIGHT) RIDER_ANCHOR_Y else height * 0.62f
+        val anchorX = if (isLandscape) 188f else width / 2f
+        val anchorY = if (isLandscape) 294f else if (hasHazard) 318f else 306f
 
-        // Subtle urban park patch & river curve behind roads
-        val parkColor = if (isNightMode) Color.parseColor("#102A24") else Color.parseColor("#D9F2E1")
-        val waterColor = if (isNightMode) Color.parseColor("#0F243B") else Color.parseColor("#CBE4FB")
-        canvas.drawRoundRect(
-            RectF(width * 0.66f, height * 0.44f, width * 0.96f, height * 0.68f),
-            26f, 26f, fillPaint(parkColor)
-        )
-        val riverPath = Path().apply {
-            moveTo(0f, height * 0.78f)
-            quadTo(width * 0.35f, height * 0.72f, width * 0.65f, height * 0.86f)
-            lineTo(width.toFloat(), height * 0.82f)
+        // Clean tactical urban block grid (replaces fake fixed park/river blob)
+        val gridPaint = strokePaint(gridColor, 1.5f)
+        var gx = 32f
+        while (gx < width) {
+            canvas.drawLine(gx, 0f, gx, height.toFloat(), gridPaint)
+            gx += 64f
         }
-        canvas.drawPath(riverPath, strokePaint(waterColor, 26f))
-
-        val minorPaint = strokePaint(minorRoadColor, 10f)
-        val majorBorderPaint = strokePaint(majorBorderColor, 20f)
-        val majorFillPaint = strokePaint(majorRoadColor, 15f)
-        val routeOutlinePaint = strokePaint(Color.parseColor("#0D47A1"), 19f)
-        val routeBluePaint = strokePaint(Color.parseColor("#1A73E8"), 14f)
-
-        geometry.minorRoadsMeters.forEach { drawMetersPolyline(canvas, it, anchorX, anchorY, minorPaint) }
-        geometry.majorRoadsMeters.forEach {
-            drawMetersPolyline(canvas, it, anchorX, anchorY, majorBorderPaint)
-            drawMetersPolyline(canvas, it, anchorX, anchorY, majorFillPaint)
-        }
-        drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, routeOutlinePaint)
-        drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, routeBluePaint)
-        drawRouteChevrons(canvas, geometry.routePolylineMeters, anchorX, anchorY)
-
-        geometry.hazardPointMeters?.let { hp ->
-            val hx = anchorX + hp.x * PIXELS_PER_METER
-            val hy = anchorY + hp.y * PIXELS_PER_METER
-            canvas.drawCircle(hx, hy, 18f, fillPaint(Color.parseColor("#E53935")))
-            canvas.drawCircle(hx, hy, 18f, strokePaint(Color.WHITE, 3f))
+        var gy = 40f
+        while (gy < height) {
+            canvas.drawLine(0f, gy, width.toFloat(), gy, gridPaint)
+            gy += 64f
         }
 
-        // Rider puck
-        canvas.drawCircle(anchorX, anchorY, 18f, fillPaint(Color.parseColor("#331A73E8")))
-        val chevron = Path().apply {
-            moveTo(anchorX, anchorY - 15f)
-            lineTo(anchorX + 13f, anchorY + 12f)
-            lineTo(anchorX, anchorY + 5f)
-            lineTo(anchorX - 13f, anchorY + 12f)
-            close()
+        // Translucent 100m / 200m tactical radar range arcs centered on rider
+        val radarPaint = strokePaint(arcColor, 1.8f)
+        val r100 = (100f * pxPerM).coerceIn(58f, 130f)
+        val r200 = (200f * pxPerM).coerceIn(116f, 240f)
+        canvas.drawArc(RectF(anchorX - r100, anchorY - r100, anchorX + r100, anchorY + r100), 195f, 150f, false, radarPaint)
+        canvas.drawArc(RectF(anchorX - r200, anchorY - r200, anchorX + r200, anchorY + r200), 205f, 130f, false, radarPaint)
+
+        // Subtle emerald sweep ring for Free-Drive Radar mode
+        if (snapshot.scenario == WatchCardScenario.FREE_DRIVE_RADAR) {
+            canvas.drawCircle(anchorX, anchorY, 82f, fillPaint(Color.argb(30, 0, 230, 118)))
+            canvas.drawCircle(anchorX, anchorY, 82f, strokePaint(Color.argb(120, 0, 230, 118), 2.5f))
         }
-        canvas.drawPath(chevron, fillPaint(Color.parseColor("#1A73E8")))
-        canvas.drawPath(chevron, strokePaint(Color.WHITE, 3f))
 
-        val isLandscape = width > height
+        // Roads, Google-blue route polyline, directional chevrons, and pins
+        if (!isStandby && snapshot.scenario != WatchCardScenario.MANUAL_SPEEDO) {
+            val minorPaint = strokePaint(minorRoadColor, 10f)
+            val majorBorderPaint = strokePaint(majorBorderColor, 20f)
+            val majorFillPaint = strokePaint(majorRoadColor, 15f)
+            val routeOutlinePaint = strokePaint(Color.parseColor("#0D47A1"), 20f)
+            val routeBluePaint = strokePaint(Color.parseColor("#1A73E8"), 14f)
 
-        // Recenter badge
-        val recenterX = width - 44f
-        val recenterY = if (isLandscape) 216f else height * 0.48f
-        canvas.drawCircle(recenterX, recenterY, 22f, fillPaint(Color.parseColor("#E01C1C20")))
-        canvas.drawCircle(recenterX, recenterY, 9f, strokePaint(Color.WHITE, 3f))
-        canvas.drawCircle(recenterX, recenterY, 3.5f, fillPaint(Color.parseColor("#38BDF8")))
+            geometry.minorRoadsMeters.forEach { drawMetersPolyline(canvas, it, anchorX, anchorY, pxPerM, minorPaint) }
+            geometry.majorRoadsMeters.forEach {
+                drawMetersPolyline(canvas, it, anchorX, anchorY, pxPerM, majorBorderPaint)
+                drawMetersPolyline(canvas, it, anchorX, anchorY, pxPerM, majorFillPaint)
+            }
+            drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, pxPerM, routeOutlinePaint)
+            drawMetersPolyline(canvas, geometry.routePolylineMeters, anchorX, anchorY, pxPerM, routeBluePaint)
+            drawRouteChevrons(canvas, geometry.routePolylineMeters, anchorX, anchorY, pxPerM)
 
-        // Zone 1: Top GPS Status Pill
-        val gpsTop = if (isLandscape) 6f else 8f
-        val gpsBottom = if (isLandscape) 30f else 34f
-        val gpsLeft = (width - 158f) / 2f
-        canvas.drawRoundRect(RectF(gpsLeft, gpsTop, gpsLeft + 158f, gpsBottom), 14f, 14f, fillPaint(Color.parseColor("#CC121216")))
-        canvas.drawCircle(gpsLeft + 18f, (gpsTop + gpsBottom) / 2f, 5f, fillPaint(Color.parseColor("#34A853")))
-        canvas.drawText("${snapshot.gpsTimeText}  GPS", gpsLeft + 30f, (gpsTop + gpsBottom) / 2f + 5f, textPaint(Color.WHITE, 16f, true))
+            geometry.hazardPointMeters?.let { hp ->
+                val hx = anchorX + hp.x * pxPerM
+                val hy = anchorY + hp.y * pxPerM
+                canvas.drawCircle(hx, hy, 22f, fillPaint(Color.argb(65, 229, 57, 53)))
+                canvas.drawCircle(hx, hy, 14f, fillPaint(Color.parseColor("#E53935")))
+                canvas.drawCircle(hx, hy, 14f, strokePaint(Color.WHITE, 3f))
+                val exclPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
+                canvas.drawText("!", hx, hy + 6f, exclPaint)
+            }
 
-        val cardPaint = fillPaint(Color.parseColor("#E6161B24"))
-        val cardBorderPaint = strokePaint(Color.parseColor("#334155"), 1.5f)
-        val distStr = if (snapshot.distanceToTurnMeters >= 1000) {
-            String.format(Locale.US, "%.1f km", snapshot.distanceToTurnMeters / 1000f)
-        } else {
-            "${snapshot.distanceToTurnMeters} m"
+            if (isArrivalSnapshot(snapshot)) {
+                geometry.destinationPointMeters?.let { dp ->
+                    val dx = anchorX + dp.x * pxPerM
+                    val dy = anchorY + dp.y * pxPerM
+                    canvas.drawCircle(dx, dy, 22f, fillPaint(Color.argb(65, 0, 230, 118)))
+                    canvas.drawCircle(dx, dy, 13f, fillPaint(Color.parseColor("#00E676")))
+                    canvas.drawCircle(dx, dy, 13f, strokePaint(Color.WHITE, 3f))
+                }
+            }
         }
+
+        // Rider heading chevron with soft blue halo
+        if (snapshot.scenario != WatchCardScenario.MANUAL_SPEEDO) {
+            canvas.drawCircle(anchorX, anchorY, 26f, fillPaint(Color.argb(56, 26, 115, 232)))
+            val chevron = Path().apply {
+                moveTo(anchorX, anchorY - 19f)
+                lineTo(anchorX + 15f, anchorY + 14f)
+                lineTo(anchorX, anchorY + 6f)
+                lineTo(anchorX - 15f, anchorY + 14f)
+                close()
+            }
+            canvas.drawPath(chevron, fillPaint(Color.parseColor("#1A73E8")))
+            canvas.drawPath(chevron, strokePaint(Color.WHITE, 3.5f))
+        }
+
         val limit = snapshot.speedLimitKmh ?: 50
         val isOverspeed = snapshot.currentSpeedKmh > limit
         val speedFill = if (isOverspeed) Color.parseColor("#FF1744") else Color.parseColor("#1A73E8")
+        val topCardBg = when {
+            snapshot.scenario == WatchCardScenario.ARRIVAL -> Color.parseColor("#F20E6245")
+            isNightMode -> Color.parseColor("#F0121822")
+            else -> Color.parseColor("#F20E6245")
+        }
+        val topCardBorder = strokePaint(
+            if (isNightMode) Color.parseColor("#334155") else Color.parseColor("#1B8A61"),
+            1.8f
+        )
+        val bottomCardBg = if (isNightMode) Color.parseColor("#F0121822") else Color.parseColor("#F5FFFFFF")
+        val bottomCardBorder = strokePaint(
+            if (isNightMode) Color.parseColor("#334155") else Color.parseColor("#CBD5E1"),
+            1.8f
+        )
+        val bottomPrimaryText = if (isNightMode) Color.WHITE else Color.parseColor("#0F172A")
+        val bottomEtaColor = if (isNightMode) Color.parseColor("#00E676") else Color.parseColor("#0F7B3F")
+        val bottomSubText = if (isNightMode) Color.parseColor("#94A3B8") else Color.parseColor("#475569")
 
-        val sumTop: Float
-        val sumBottom: Float
+        if (snapshot.scenario == WatchCardScenario.MANUAL_SPEEDO) {
+            drawManualSpeedoOverlay(canvas, width, height, snapshot, limit, speedFill, bottomCardBg, bottomCardBorder, bottomPrimaryText, bottomSubText)
+            return
+        }
+
+        val distStr = when {
+            isStandby -> "Sẵn sàng"
+            snapshot.scenario == WatchCardScenario.ARRIVAL -> "ĐÃ ĐẾN ĐÍCH"
+            snapshot.scenario == WatchCardScenario.FREE_DRIVE_RADAR -> "RADAR TỰ DO"
+            snapshot.distanceToTurnMeters >= 1000 -> String.format(Locale.US, "%.1f km", snapshot.distanceToTurnMeters / 1000f)
+            else -> "${snapshot.distanceToTurnMeters} m"
+        }
+        val distColor = when {
+            snapshot.scenario == WatchCardScenario.ARRIVAL -> Color.parseColor("#69F0AE")
+            !isStandby && snapshot.distanceToTurnMeters in 1..80 && snapshot.scenario != WatchCardScenario.FREE_DRIVE_RADAR -> Color.parseColor("#00E676")
+            else -> Color.WHITE
+        }
+        val streetRaw = when {
+            isStandby -> "Mở GMaps / Waze để bắt đầu"
+            snapshot.primaryStreetName.isNotBlank() -> snapshot.primaryStreetName
+            else -> maneuverActionVi(snapshot.maneuver)
+        }
+
+        val hazardText = when {
+            snapshot.wazeHazard != null -> {
+                val hz = snapshot.wazeHazard!!
+                val lim = hz.speedLimitKmh?.let { " $it" }.orEmpty()
+                "${hz.titleVi}$lim • ${hz.distanceMeters}m"
+            }
+            isOverspeed -> "QUÁ TỐC ĐỘ ${snapshot.currentSpeedKmh}/$limit km/h"
+            else -> null
+        }
+
         if (isLandscape) {
-            val cardRight = width - 96f
-            val z2Rect = RectF(12f, 34f, cardRight, 136f)
-            canvas.drawRoundRect(z2Rect, 22f, 22f, cardPaint)
-            canvas.drawRoundRect(z2Rect, 22f, 22f, cardBorderPaint)
-            drawVectorManeuverArrow(canvas, snapshot.maneuver, 46f, 64f, 38f)
-            canvas.drawText(distStr, 78f, 68f, textPaint(Color.WHITE, 28f, true))
-            canvas.drawText(maneuverActionVi(snapshot.maneuver), 78f, 89f, textPaint(Color.parseColor("#CBD5E1"), 16f, false))
-
-            canvas.drawRoundRect(RectF(22f, 98f, cardRight - 10f, 128f), 12f, 12f, fillPaint(Color.parseColor("#2A2B32")))
-            val streetPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText(snapshot.primaryStreetName.take(26), (22f + cardRight - 10f) / 2f, 119f, streetPaint)
-
-            snapshot.wazeHazard?.let { hz ->
-                canvas.drawRoundRect(RectF(12f, 140f, cardRight, 174f), 16f, 16f, fillPaint(Color.parseColor("#E6DC2626")))
-                val hzPaint = textPaint(Color.WHITE, 16f, true).apply { textAlign = Paint.Align.CENTER }
-                val limStr = hz.speedLimitKmh?.let { " ${it}km/h" }.orEmpty()
-                canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", (12f + cardRight) / 2f, 163f, hzPaint)
+            // Landscape 502x410: Left/Top Maneuver Card
+            val z2 = RectF(18f, 14f, 370f, 110f)
+            canvas.drawRoundRect(z2, 24f, 24f, fillPaint(topCardBg))
+            canvas.drawRoundRect(z2, 24f, 24f, topCardBorder)
+            if (!isStandby) {
+                drawVectorManeuverArrow(canvas, snapshot.maneuver, 50f, 62f, 50f)
+            } else {
+                drawWatchStatusGlyph(canvas, 50f, 62f, Color.parseColor("#00E676"))
             }
+            val distPaint = textPaint(distColor, if (distStr.length > 8) 28f else 36f, true)
+            canvas.drawText(fitTextToWidth(distStr, distPaint, 200f), 88f, 58f, distPaint)
 
-            val speedX = width - 46f
-            canvas.drawCircle(speedX, 66f, 24f, fillPaint(Color.WHITE))
-            canvas.drawCircle(speedX, 66f, 22f, strokePaint(Color.parseColor("#E53935"), 5f))
-            canvas.drawText("$limit", speedX, 74f, textPaint(Color.BLACK, 22f, true).apply { textAlign = Paint.Align.CENTER })
+            // Clock + GPS dot inside top-right of card
+            canvas.drawCircle(304f, 36f, 5f, fillPaint(Color.parseColor("#00E676")))
+            canvas.drawText(snapshot.gpsTimeText, 314f, 41f, textPaint(Color.parseColor("#E2E8F0"), 15f, true))
 
-            canvas.drawCircle(speedX, 132f, 26f, fillPaint(speedFill))
-            canvas.drawCircle(speedX, 132f, 26f, strokePaint(Color.WHITE, 2.5f))
-            canvas.drawText("${snapshot.currentSpeedKmh}", speedX, 133f, textPaint(Color.WHITE, 22f, true).apply { textAlign = Paint.Align.CENTER })
-            canvas.drawText("km/h", speedX, 149f, textPaint(Color.parseColor("#E2E8F0"), 11f, false).apply { textAlign = Paint.Align.CENTER })
+            val streetPaint = textPaint(Color.parseColor("#E2E8F0"), 20f, true)
+            canvas.drawText(fitTextToWidth(streetRaw, streetPaint, 266f), 88f, 92f, streetPaint)
 
-            sumTop = height - 98f
-            sumBottom = height - 46f
-        } else {
-            val cardBottom = (height * 0.295f).coerceAtMost(148f)
-            val z2Rect = RectF(14f, 40f, width - 14f, cardBottom)
-            canvas.drawRoundRect(z2Rect, 26f, 26f, cardPaint)
-            canvas.drawRoundRect(z2Rect, 26f, 26f, cardBorderPaint)
-            drawVectorManeuverArrow(canvas, snapshot.maneuver, 54f, 76f, 44f)
-            canvas.drawText(distStr, 96f, 76f, textPaint(Color.WHITE, 30f, true))
-            canvas.drawText(maneuverActionVi(snapshot.maneuver), 96f, 99f, textPaint(Color.parseColor("#CBD5E1"), 17f, false))
-
-            canvas.drawRoundRect(RectF(26f, cardBottom - 40f, width - 26f, cardBottom - 8f), 14f, 14f, fillPaint(Color.parseColor("#2A2B32")))
-            val streetPaint = textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER }
-            canvas.drawText(snapshot.primaryStreetName.take(24), width / 2f, cardBottom - 17f, streetPaint)
-
-            snapshot.wazeHazard?.let { hz ->
-                canvas.drawRoundRect(RectF(26f, cardBottom + 4f, width - 26f, cardBottom + 44f), 18f, 18f, fillPaint(Color.parseColor("#E6DC2626")))
+            // Optional Hazard Ribbon
+            if (hazardText != null) {
+                val hzRect = RectF(18f, 116f, 370f, 150f)
+                canvas.drawRoundRect(hzRect, 14f, 14f, fillPaint(Color.parseColor("#E6DC2626")))
                 val hzPaint = textPaint(Color.WHITE, 18f, true).apply { textAlign = Paint.Align.CENTER }
-                val limStr = hz.speedLimitKmh?.let { " ${it}km/h" }.orEmpty()
-                canvas.drawText("🚨 ${hz.titleVi}$limStr • ${hz.distanceMeters}m", width / 2f, cardBottom + 30f, hzPaint)
+                canvas.drawText(fitTextToWidth(hazardText, hzPaint, 326f), (hzRect.left + hzRect.right) / 2f, 139f, hzPaint)
             }
 
-            val limitY = height * 0.58f
-            canvas.drawCircle(52f, limitY, 26f, fillPaint(Color.WHITE))
-            canvas.drawCircle(52f, limitY, 24f, strokePaint(Color.parseColor("#E53935"), 5f))
-            canvas.drawText("$limit", 52f, limitY + 9f, textPaint(Color.BLACK, 24f, true).apply { textAlign = Paint.Align.CENTER })
+            // Right telemetry column (strictly clear of R=48px corners)
+            val colCx = 431f
+            canvas.drawCircle(colCx, 76f, 25f, fillPaint(Color.WHITE))
+            canvas.drawCircle(colCx, 76f, 23f, strokePaint(Color.parseColor("#E53935"), 5.5f))
+            canvas.drawText("$limit", colCx, 85f, textPaint(Color.BLACK, 24f, true).apply { textAlign = Paint.Align.CENTER })
 
-            canvas.drawCircle(52f, limitY + 60f, 28f, fillPaint(speedFill))
-            canvas.drawCircle(52f, limitY + 60f, 28f, strokePaint(Color.WHITE, 2.5f))
-            canvas.drawText("${snapshot.currentSpeedKmh}", 52f, limitY + 61f, textPaint(Color.WHITE, 24f, true).apply { textAlign = Paint.Align.CENTER })
-            canvas.drawText("km/h", 52f, limitY + 78f, textPaint(Color.parseColor("#E2E8F0"), 12f, false).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawCircle(colCx, 148f, 34f, fillPaint(speedFill))
+            canvas.drawCircle(colCx, 148f, 34f, strokePaint(Color.WHITE, 3f))
+            val spdText = if (isStandby && snapshot.currentSpeedKmh == 0) "--" else "${snapshot.currentSpeedKmh}"
+            canvas.drawText(spdText, colCx, 152f, textPaint(Color.WHITE, 34f, true).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText("km/h", colCx, 169f, textPaint(Color.parseColor("#E2E8F0"), 12f, false).apply { textAlign = Paint.Align.CENTER })
 
-            sumTop = height - 110f
-            sumBottom = height - 50f
-        }
+            val etaCard = RectF(382f, 198f, 482f, 386f)
+            canvas.drawRoundRect(etaCard, 22f, 22f, fillPaint(bottomCardBg))
+            canvas.drawRoundRect(etaCard, 22f, 22f, bottomCardBorder)
+            canvas.drawText(
+                fitTextToWidth(snapshot.remainingMinutesLabel, textPaint(bottomEtaColor, 23f, true), 86f),
+                colCx, 238f, textPaint(bottomEtaColor, 23f, true).apply { textAlign = Paint.Align.CENTER }
+            )
+            canvas.drawText("Còn lại", colCx, 257f, textPaint(bottomSubText, 12.5f, false).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText(
+                fitTextToWidth(snapshot.remainingDistanceLabel, textPaint(bottomPrimaryText, 18f, true), 86f),
+                colCx, 294f, textPaint(bottomPrimaryText, 18f, true).apply { textAlign = Paint.Align.CENTER }
+            )
+            canvas.drawText("Quãng", colCx, 312f, textPaint(bottomSubText, 12.5f, false).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText(
+                snapshot.etaText,
+                colCx, 349f, textPaint(bottomPrimaryText, 20f, true).apply { textAlign = Paint.Align.CENTER }
+            )
+            canvas.drawText("Dự kiến", colCx, 368f, textPaint(bottomSubText, 12.5f, false).apply { textAlign = Paint.Align.CENTER })
 
-        // Zone 5: 3-col bottom summary card + border + progress gradient
-        val z5Rect = RectF(14f, sumTop, width - 14f, sumBottom)
-        canvas.drawRoundRect(z5Rect, 20f, 20f, cardPaint)
-        canvas.drawRoundRect(z5Rect, 20f, 20f, cardBorderPaint)
-        drawTripCol(canvas, width * 0.19f, sumTop, snapshot.remainingMinutesLabel, "Còn lại", Color.parseColor("#34A853"))
-        drawTripCol(canvas, width * 0.50f, sumTop, snapshot.remainingDistanceLabel, "Quãng đường", Color.WHITE)
-        drawTripCol(canvas, width * 0.81f, sumTop, snapshot.etaText, "Dự kiến", Color.WHITE)
+            // Sleek horizontal progress bar along bottom of map
+            drawProgressBar(canvas, 46f, 392f, 358f, 398f, snapshot.routeProgressRatio, isNightMode)
+        } else {
+            // Portrait 410x502: Merged Top Maneuver Card (R=48px safe)
+            val z2 = RectF(18f, 14f, 392f, 124f)
+            canvas.drawRoundRect(z2, 26f, 26f, fillPaint(topCardBg))
+            canvas.drawRoundRect(z2, 26f, 26f, topCardBorder)
 
-        val progTop = sumBottom - 10f
-        val progBottom = sumBottom - 4f
-        canvas.drawRoundRect(RectF(30f, progTop, width - 30f, progBottom), 3f, 3f, fillPaint(Color.parseColor("#334155")))
-        val maxBar = (width - 60f).coerceAtLeast(10f)
-        val fillW = maxBar * snapshot.routeProgressRatio.coerceIn(0.05f, 1f)
-        val progPaint = fillPaint(Color.parseColor("#34A853")).apply {
-            shader = LinearGradient(30f, 0f, 30f + fillW, 0f, Color.parseColor("#34A853"), Color.parseColor("#00E5FF"), Shader.TileMode.CLAMP)
-        }
-        canvas.drawRoundRect(RectF(30f, progTop, 30f + fillW, progBottom), 3f, 3f, progPaint)
-
-        // Zone 6: Bottom 3-mode switcher
-        val barTop = height - 42f
-        val barBottom = height - 6f
-        val barLeft = (width - 266f) / 2f
-        canvas.drawRoundRect(RectF(barLeft, barTop, barLeft + 266f, barBottom), 18f, 18f, fillPaint(Color.parseColor("#E0141418")))
-        val activeIdx = when (snapshot.activeTab) {
-            CockpitViewTab.MAP_GNAVI_WAZE -> 0
-            CockpitViewTab.TURN_BY_TURN_FOCUS -> 1
-            CockpitViewTab.STEP_AND_HAZARD_LIST -> 2
-        }
-        val tabIcons = listOf("🗺", "↱", "☰")
-        tabIcons.forEachIndexed { idx, icon ->
-            val cx = barLeft + 46f + idx * 87f
-            if (idx == activeIdx) {
-                canvas.drawRoundRect(RectF(cx - 34f, barTop + 3f, cx + 34f, barBottom - 3f), 14f, 14f, fillPaint(Color.parseColor("#1A73E8")))
+            if (!isStandby) {
+                drawVectorManeuverArrow(canvas, snapshot.maneuver, 54f, 68f, 56f)
+            } else {
+                drawWatchStatusGlyph(canvas, 54f, 68f, Color.parseColor("#00E676"))
             }
-            canvas.drawText(icon, cx, barBottom - 11f, textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER })
+
+            val distPaint = textPaint(distColor, if (distStr.length > 8) 30f else 40f, true)
+            canvas.drawText(fitTextToWidth(distStr, distPaint, 222f), 96f, 66f, distPaint)
+
+            // Green GPS dot + clock inside top-right corner of card
+            canvas.drawCircle(326f, 34f, 5f, fillPaint(Color.parseColor("#00E676")))
+            canvas.drawText(snapshot.gpsTimeText, 336f, 39f, textPaint(Color.parseColor("#E2E8F0"), 15f, true))
+
+            val streetMaxW = if (snapshot.lanes.isNotEmpty()) 205f else 280f
+            val streetPaint = textPaint(Color.parseColor("#E2E8F0"), 21f, true)
+            canvas.drawText(fitTextToWidth(streetRaw, streetPaint, streetMaxW), 96f, 102f, streetPaint)
+
+            // Compact lane indicator pills inside bottom-right of maneuver card
+            if (snapshot.lanes.isNotEmpty() && !isStandby) {
+                val lanesToDraw = snapshot.lanes.take(3)
+                var lx = 380f - lanesToDraw.size * 24f
+                lanesToDraw.forEach { slot ->
+                    val pillColor = if (slot.isRecommended) Color.parseColor("#1A73E8") else Color.argb(95, 255, 255, 255)
+                    canvas.drawRoundRect(RectF(lx, 84f, lx + 20f, 110f), 6f, 6f, fillPaint(pillColor))
+                    val laneGlyph = when (slot.direction) {
+                        ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> "←"
+                        ManeuverType.SLIGHT_LEFT, ManeuverType.FORK_LEFT -> "↖"
+                        ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> "→"
+                        ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK_RIGHT -> "↗"
+                        else -> "↑"
+                    }
+                    canvas.drawText(laneGlyph, lx + 10f, 103f, textPaint(Color.WHITE, 16f, true).apply { textAlign = Paint.Align.CENTER })
+                    lx += 24f
+                }
+            }
+
+            // Optional Hazard / Overspeed Ribbon
+            if (hazardText != null) {
+                val hzRect = RectF(22f, 130f, 388f, 166f)
+                canvas.drawRoundRect(hzRect, 16f, 16f, fillPaint(Color.parseColor("#E6DC2626")))
+                val hzPaint = textPaint(Color.WHITE, 20f, true).apply { textAlign = Paint.Align.CENTER }
+                canvas.drawText(fitTextToWidth(hazardText, hzPaint, 340f), width / 2f, 155f, hzPaint)
+            }
+
+            // Left floating speed stack anchored cleanly above bottom trip card
+            canvas.drawCircle(54f, 278f, 26f, fillPaint(Color.WHITE))
+            canvas.drawCircle(54f, 278f, 24f, strokePaint(Color.parseColor("#E53935"), 6f))
+            canvas.drawText("$limit", 54f, 287f, textPaint(Color.BLACK, 25f, true).apply { textAlign = Paint.Align.CENTER })
+
+            canvas.drawCircle(54f, 346f, 34f, fillPaint(speedFill))
+            canvas.drawCircle(54f, 346f, 34f, strokePaint(Color.WHITE, 3f))
+            val spdText = if (isStandby && snapshot.currentSpeedKmh == 0) "--" else "${snapshot.currentSpeedKmh}"
+            canvas.drawText(spdText, 54f, 351f, textPaint(Color.WHITE, 34f, true).apply { textAlign = Paint.Align.CENTER })
+            canvas.drawText("km/h", 54f, 369f, textPaint(Color.parseColor("#E2E8F0"), 12f, false).apply { textAlign = Paint.Align.CENTER })
+
+            // Bottom Compact Trip Card (strictly inside R=48px rounded corners)
+            val z5 = RectF(22f, 408f, 388f, 486f)
+            canvas.drawRoundRect(z5, 26f, 26f, fillPaint(bottomCardBg))
+            canvas.drawRoundRect(z5, 26f, 26f, bottomCardBorder)
+            drawTripCol(canvas, 88f, 408f, snapshot.remainingMinutesLabel, "Còn lại", bottomEtaColor, bottomSubText)
+            drawTripCol(canvas, 205f, 408f, snapshot.remainingDistanceLabel, "Quãng đường", bottomPrimaryText, bottomSubText)
+            drawTripCol(canvas, 322f, 408f, snapshot.etaText, "Dự kiến", bottomPrimaryText, bottomSubText)
+            drawProgressBar(canvas, 42f, 472f, 368f, 479f, snapshot.routeProgressRatio, isNightMode)
         }
     }
 
-    private fun drawTripCol(canvas: Canvas, cx: Float, top: Float, value: String, label: String, valueColor: Int) {
-        canvas.drawText(value, cx, top + 25f, textPaint(valueColor, 20f, true).apply { textAlign = Paint.Align.CENTER })
-        canvas.drawText(label, cx, top + 42f, textPaint(Color.parseColor("#94A3B8"), 12f, false).apply { textAlign = Paint.Align.CENTER })
+    private fun drawManualSpeedoOverlay(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        snapshot: TacticalNavSnapshot,
+        limit: Int,
+        speedFill: Int,
+        cardBg: Int,
+        cardBorder: Paint,
+        primaryText: Int,
+        subText: Int
+    ) {
+        val cx = width / 2f
+        val cy = height / 2f
+        val box = RectF(34f, cy - 118f, width - 34f, cy + 118f)
+        canvas.drawRoundRect(box, 32f, 32f, fillPaint(cardBg))
+        canvas.drawRoundRect(box, 32f, 32f, cardBorder)
+        canvas.drawCircle(cx, cy - 18f, 72f, fillPaint(speedFill))
+        canvas.drawCircle(cx, cy - 18f, 72f, strokePaint(Color.WHITE, 4f))
+        canvas.drawText("${snapshot.currentSpeedKmh}", cx, cy, textPaint(Color.WHITE, 56f, true).apply { textAlign = Paint.Align.CENTER })
+        canvas.drawText("km/h", cx, cy + 28f, textPaint(Color.parseColor("#E2E8F0"), 18f, true).apply { textAlign = Paint.Align.CENTER })
+
+        // Limit badge at top-right of card
+        val lx = box.right - 42f
+        val ly = box.top + 42f
+        canvas.drawCircle(lx, ly, 26f, fillPaint(Color.WHITE))
+        canvas.drawCircle(lx, ly, 24f, strokePaint(Color.parseColor("#E53935"), 5.5f))
+        canvas.drawText("$limit", lx, ly + 8f, textPaint(Color.BLACK, 24f, true).apply { textAlign = Paint.Align.CENTER })
+
+        val footerPaint = textPaint(primaryText, 18f, true).apply { textAlign = Paint.Align.CENTER }
+        val label = snapshot.primaryStreetName.ifBlank { "ĐỒNG HỒ TỐC ĐỘ • ${snapshot.gpsTimeText}" }
+        canvas.drawText(fitTextToWidth(label, footerPaint, box.width() - 36f), cx, box.bottom - 28f, footerPaint)
+        canvas.drawText("GPS", box.left + 44f, box.top + 36f, textPaint(subText, 14f, true))
     }
 
-    private fun drawMetersPolyline(canvas: Canvas, pts: List<LocalRoutePoint>, anchorX: Float, anchorY: Float, paint: Paint) {
+    private fun drawTripCol(
+        canvas: Canvas,
+        cx: Float,
+        top: Float,
+        value: String,
+        label: String,
+        valueColor: Int,
+        labelColor: Int
+    ) {
+        val valPaint = textPaint(valueColor, 26f, true).apply { textAlign = Paint.Align.CENTER }
+        canvas.drawText(fitTextToWidth(value, valPaint, 108f), cx, top + 34f, valPaint)
+        canvas.drawText(label, cx, top + 54f, textPaint(labelColor, 13.5f, false).apply { textAlign = Paint.Align.CENTER })
+    }
+
+    private fun drawProgressBar(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        ratio: Float,
+        isNightMode: Boolean
+    ) {
+        val trackColor = if (isNightMode) Color.parseColor("#2A3444") else Color.parseColor("#CBD5E1")
+        val r = (bottom - top) / 2f
+        canvas.drawRoundRect(RectF(left, top, right, bottom), r, r, fillPaint(trackColor))
+        val maxBar = (right - left).coerceAtLeast(10f)
+        val fillW = maxBar * ratio.coerceIn(0.06f, 1f)
+        val progPaint = fillPaint(Color.parseColor("#00E676")).apply {
+            shader = LinearGradient(
+                left, 0f, left + fillW, 0f,
+                Color.parseColor("#00E676"), Color.parseColor("#00E5FF"),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRoundRect(RectF(left, top, left + fillW, bottom), r, r, progPaint)
+    }
+
+    private fun drawWatchStatusGlyph(canvas: Canvas, cx: Float, cy: Float, color: Int) {
+        canvas.drawCircle(cx, cy, 20f, fillPaint(Color.argb(45, 0, 230, 118)))
+        canvas.drawCircle(cx, cy, 12f, strokePaint(color, 3f))
+        canvas.drawCircle(cx, cy, 5f, fillPaint(color))
+    }
+
+    private fun drawMetersPolyline(
+        canvas: Canvas,
+        pts: List<LocalRoutePoint>,
+        anchorX: Float,
+        anchorY: Float,
+        pxPerM: Float,
+        paint: Paint
+    ) {
         if (pts.size < 2) return
         val path = Path()
         pts.forEachIndexed { idx, p ->
-            val sx = anchorX + p.x * PIXELS_PER_METER
-            val sy = anchorY + p.y * PIXELS_PER_METER
+            val sx = anchorX + p.x * pxPerM
+            val sy = anchorY + p.y * pxPerM
             if (idx == 0) path.moveTo(sx, sy) else path.lineTo(sx, sy)
         }
         canvas.drawPath(path, paint)
+    }
+
+    private fun drawRouteChevrons(
+        canvas: Canvas,
+        pts: List<LocalRoutePoint>,
+        anchorX: Float,
+        anchorY: Float,
+        pxPerM: Float
+    ) {
+        if (pts.size < 2) return
+        val paint = fillPaint(Color.WHITE)
+        for (i in 0 until pts.lastIndex) {
+            val x0 = anchorX + pts[i].x * pxPerM
+            val y0 = anchorY + pts[i].y * pxPerM
+            val x1 = anchorX + pts[i + 1].x * pxPerM
+            val y1 = anchorY + pts[i + 1].y * pxPerM
+            val segLen = hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
+            if (segLen < 38f) continue
+            val angleDeg = Math.toDegrees(atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
+            val count = (segLen / 54f).toInt().coerceIn(1, 3)
+            for (k in 1..count) {
+                val t = k.toFloat() / (count + 1)
+                val mx = x0 + (x1 - x0) * t
+                val my = y0 + (y1 - y0) * t
+                canvas.save()
+                canvas.rotate(angleDeg, mx, my)
+                val p = Path().apply {
+                    moveTo(mx + 6.5f, my)
+                    lineTo(mx - 4f, my - 5f)
+                    lineTo(mx - 1.5f, my)
+                    lineTo(mx - 4f, my + 5f)
+                    close()
+                }
+                canvas.drawPath(p, paint)
+                canvas.restore()
+            }
+        }
+    }
+
+    private fun fitTextToWidth(text: String, paint: Paint, maxWidthPx: Float): String {
+        if (text.isEmpty() || maxWidthPx <= 0f) return text
+        val fullW = paint.measureText(text)
+        // Under JVM unit tests where Paint.measureText returns 0, leave text untouched.
+        if (fullW <= 0f || fullW <= maxWidthPx) return text
+        val ellipsis = "…"
+        var end = text.length
+        while (end > 1 && paint.measureText(text.substring(0, end) + ellipsis) > maxWidthPx) {
+            end--
+        }
+        return text.substring(0, end).trimEnd() + ellipsis
     }
 
     private fun fillRect(pixels: IntArray, w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int, color: Int) {
@@ -511,13 +1010,23 @@ class GnaviWazeWatchRasterRenderer {
         }
     }
 
-    private fun drawSoftPolyline(pixels: IntArray, w: Int, h: Int, pts: List<LocalRoutePoint>, ax: Float, ay: Float, thickness: Int, color: Int) {
+    private fun drawSoftPolyline(
+        pixels: IntArray,
+        w: Int,
+        h: Int,
+        pts: List<LocalRoutePoint>,
+        ax: Float,
+        ay: Float,
+        pxPerM: Float,
+        thickness: Int,
+        color: Int
+    ) {
         val radius = (thickness / 2).coerceAtLeast(1)
         for (i in 0 until pts.lastIndex) {
-            val x0 = (ax + pts[i].x * PIXELS_PER_METER).roundToInt()
-            val y0 = (ay + pts[i].y * PIXELS_PER_METER).roundToInt()
-            val x1 = (ax + pts[i + 1].x * PIXELS_PER_METER).roundToInt()
-            val y1 = (ay + pts[i + 1].y * PIXELS_PER_METER).roundToInt()
+            val x0 = (ax + pts[i].x * pxPerM).roundToInt()
+            val y0 = (ay + pts[i].y * pxPerM).roundToInt()
+            val x1 = (ax + pts[i + 1].x * pxPerM).roundToInt()
+            val y1 = (ay + pts[i + 1].y * pxPerM).roundToInt()
             val steps = max(abs(x1 - x0), abs(y1 - y0)).coerceAtLeast(1)
             for (s in 0..steps) {
                 val t = s.toFloat() / steps
@@ -579,42 +1088,6 @@ class GnaviWazeWatchRasterRenderer {
         color = colorInt; textSize = sizePx; typeface = Typeface.create(Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
-    private fun drawRouteChevrons(
-        canvas: Canvas,
-        pts: List<LocalRoutePoint>,
-        anchorX: Float,
-        anchorY: Float
-    ) {
-        if (pts.size < 2) return
-        val paint = fillPaint(Color.WHITE)
-        for (i in 0 until pts.lastIndex) {
-            val x0 = anchorX + pts[i].x * PIXELS_PER_METER
-            val y0 = anchorY + pts[i].y * PIXELS_PER_METER
-            val x1 = anchorX + pts[i + 1].x * PIXELS_PER_METER
-            val y1 = anchorY + pts[i + 1].y * PIXELS_PER_METER
-            val segLen = kotlin.math.hypot((x1 - x0).toDouble(), (y1 - y0).toDouble()).toFloat()
-            if (segLen < 42f) continue
-            val angleDeg = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
-            val count = (segLen / 56f).toInt().coerceIn(1, 3)
-            for (k in 1..count) {
-                val t = k.toFloat() / (count + 1)
-                val mx = x0 + (x1 - x0) * t
-                val my = y0 + (y1 - y0) * t
-                canvas.save()
-                canvas.rotate(angleDeg, mx, my)
-                val p = Path().apply {
-                    moveTo(mx + 6f, my)
-                    lineTo(mx - 4f, my - 5f)
-                    lineTo(mx - 1.5f, my)
-                    lineTo(mx - 4f, my + 5f)
-                    close()
-                }
-                canvas.drawPath(p, paint)
-                canvas.restore()
-            }
-        }
-    }
-
     private fun drawVectorManeuverArrow(
         canvas: Canvas,
         maneuver: ManeuverType,
@@ -623,7 +1096,7 @@ class GnaviWazeWatchRasterRenderer {
         boxSize: Float
     ) {
         val half = boxSize / 2f
-        val strokeW = (boxSize * 0.14f).coerceAtLeast(4f)
+        val strokeW = (boxSize * 0.135f).coerceAtLeast(4.5f)
         val mainStroke = strokePaint(Color.WHITE, strokeW)
         val dimStroke = strokePaint(Color.argb(95, 255, 255, 255), strokeW * 0.72f)
         val fill = fillPaint(Color.WHITE)
@@ -725,35 +1198,62 @@ class GnaviWazeWatchRasterRenderer {
             ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
             ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
             ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> {
-                val r = boxSize * 0.22f
-                canvas.drawLine(cx, top + boxSize * 0.88f, cx, cy + r, mainStroke)
+                val r = boxSize * 0.25f
+                canvas.drawLine(cx, top + boxSize * 0.90f, cx, cy + r, mainStroke)
                 canvas.drawCircle(cx, cy, r, dimStroke)
-                val exitDeg = when (maneuver) {
-                    ManeuverType.ROUNDABOUT_EXIT_1 -> 20f
-                    ManeuverType.ROUNDABOUT_EXIT_2 -> -30f
-                    ManeuverType.ROUNDABOUT_EXIT_3 -> -90f
-                    ManeuverType.ROUNDABOUT_EXIT_4 -> -145f
-                    ManeuverType.ROUNDABOUT_EXIT_5 -> 165f
-                    else -> -45f
-                }
+                val exitDeg = roundaboutExitAngleDeg(maneuver)
+                var sweep = exitDeg - 90f
+                while (sweep > 0f) sweep -= 360f
+                if (sweep < -330f) sweep += 360f
+                canvas.drawArc(
+                    RectF(cx - r, cy - r, cx + r, cy + r),
+                    90f, sweep, false, mainStroke
+                )
                 val rad = Math.toRadians(exitDeg.toDouble())
-                val sx = (cx + kotlin.math.cos(rad) * r).toFloat()
-                val sy = (cy + kotlin.math.sin(rad) * r).toFloat()
-                val ex = (cx + kotlin.math.cos(rad) * r * 1.68f).toFloat()
-                val ey = (cy + kotlin.math.sin(rad) * r * 1.68f).toFloat()
+                val sx = (cx + cos(rad) * r).toFloat()
+                val sy = (cy + sin(rad) * r).toFloat()
+                val ex = (cx + cos(rad) * r * 1.62f).toFloat()
+                val ey = (cy + sin(rad) * r * 1.62f).toFloat()
                 canvas.drawLine(sx, sy, ex, ey, mainStroke)
                 drawHead(
-                    (cx + kotlin.math.cos(rad) * r * 2.02f).toFloat(),
-                    (cy + kotlin.math.sin(rad) * r * 2.02f).toFloat(),
+                    (cx + cos(rad) * r * 1.98f).toFloat(),
+                    (cy + sin(rad) * r * 1.98f).toFloat(),
                     exitDeg,
-                    strokeW * 1.25f
+                    strokeW * 1.15f
                 )
+                val exitNum = when (maneuver) {
+                    ManeuverType.ROUNDABOUT_EXIT_1 -> "1"
+                    ManeuverType.ROUNDABOUT_EXIT_2 -> "2"
+                    ManeuverType.ROUNDABOUT_EXIT_3 -> "3"
+                    ManeuverType.ROUNDABOUT_EXIT_4 -> "4"
+                    ManeuverType.ROUNDABOUT_EXIT_5 -> "5"
+                    else -> ""
+                }
+                if (exitNum.isNotEmpty()) {
+                    canvas.drawCircle(cx, cy, r * 0.68f, fillPaint(Color.argb(210, 15, 23, 42)))
+                    canvas.drawText(
+                        exitNum,
+                        cx,
+                        cy + boxSize * 0.11f,
+                        textPaint(Color.WHITE, boxSize * 0.30f, true).apply { textAlign = Paint.Align.CENTER }
+                    )
+                }
             }
             ManeuverType.DESTINATION_ARRIVED -> {
-                val px = left + boxSize * 0.30f
-                canvas.drawLine(px, top + boxSize * 0.84f, px, top + boxSize * 0.16f, mainStroke)
-                canvas.drawRoundRect(RectF(px + strokeW * 0.2f, top + boxSize * 0.16f, left + boxSize * 0.78f, top + boxSize * 0.48f), 4f, 4f, fill)
-                canvas.drawCircle(px, top + boxSize * 0.84f, strokeW * 0.65f, fill)
+                val px = left + boxSize * 0.28f
+                canvas.drawLine(px, top + boxSize * 0.86f, px, top + boxSize * 0.16f, mainStroke)
+                val flagLeft = px + strokeW * 0.2f
+                val flagTop = top + boxSize * 0.16f
+                val flagW = boxSize * 0.48f
+                val flagH = boxSize * 0.34f
+                canvas.drawRoundRect(RectF(flagLeft, flagTop, flagLeft + flagW, flagTop + flagH), 4f, 4f, fill)
+                val darkPaint = fillPaint(Color.parseColor("#0E6245"))
+                val cw = flagW / 3f
+                val ch = flagH / 2f
+                canvas.drawRect(flagLeft + cw, flagTop, flagLeft + cw * 2f, flagTop + ch, darkPaint)
+                canvas.drawRect(flagLeft, flagTop + ch, flagLeft + cw, flagTop + ch * 2f, darkPaint)
+                canvas.drawRect(flagLeft + cw * 2f, flagTop + ch, flagLeft + cw * 3f, flagTop + ch * 2f, darkPaint)
+                canvas.drawCircle(px, top + boxSize * 0.86f, strokeW * 0.65f, fill)
             }
             ManeuverType.REROUTING -> {
                 val r = boxSize * 0.28f
@@ -765,6 +1265,23 @@ class GnaviWazeWatchRasterRenderer {
             }
         }
     }
+
+    private fun roundaboutExitAngleDeg(maneuver: ManeuverType): Float = when (maneuver) {
+        ManeuverType.ROUNDABOUT_EXIT_1 -> 20f
+        ManeuverType.ROUNDABOUT_EXIT_2 -> -30f
+        ManeuverType.ROUNDABOUT_EXIT_3 -> -90f
+        ManeuverType.ROUNDABOUT_EXIT_4 -> -145f
+        ManeuverType.ROUNDABOUT_EXIT_5 -> 165f
+        else -> -45f
+    }
+
+    private fun isStandbySnapshot(snapshot: TacticalNavSnapshot): Boolean =
+        snapshot.distanceToTurnMeters <= 0 &&
+            snapshot.primaryStreetName.isBlank() &&
+            snapshot.scenario == WatchCardScenario.STANDARD_MANEUVER
+
+    private fun isArrivalSnapshot(snapshot: TacticalNavSnapshot): Boolean =
+        snapshot.scenario == WatchCardScenario.ARRIVAL || snapshot.maneuver == ManeuverType.DESTINATION_ARRIVED
 
     private fun maneuverActionVi(m: ManeuverType): String = when (m) {
         ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> "Rẽ trái"
@@ -779,8 +1296,11 @@ class GnaviWazeWatchRasterRenderer {
         ManeuverType.ROUNDABOUT_GENERIC -> "Vào vòng xuyến"
         ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT -> "Tách nhánh phải"
         ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT -> "Tách nhánh trái"
+        ManeuverType.MERGE_RIGHT -> "Nhập làn phải"
+        ManeuverType.MERGE_LEFT -> "Nhập làn trái"
         ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "Quay đầu"
         ManeuverType.DESTINATION_ARRIVED -> "Đã đến đích"
+        ManeuverType.REROUTING -> "Đang tính lại tuyến"
         else -> "Đi thẳng"
     }
 }

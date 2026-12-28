@@ -57,6 +57,10 @@ class WatchRenderersTest {
         )
         val card = chromatic.render(hazardSnap)
         assertTrue(card.title.contains("PHẠT NGUỘI"))
+        // Body must preserve upcoming maneuver instead of duplicating the hazard title.
+        assertFalse("Hazard preempt body duplicated hazard title: ${card.fullBigText}", card.fullBigText.contains("PHẠT NGUỘI"))
+        assertTrue(card.fullBigText.contains("487m"))
+        assertTrue(card.fullBigText.contains("Võ Văn Kiệt"))
         assertTrue(card.fullBigText.contains("[GM+WZ]"))
         assertTrue(card.fullBigText.contains("km/h"))
         listOf("⬛", "🟦", "🟨", "🟥", "🟩").forEach { block ->
@@ -65,10 +69,17 @@ class WatchRenderersTest {
 
         val avgSnap = baseSnapshot()
         val avgCard = chromatic.render(avgSnap)
+        // Line 1 gives full width to street name without [GM+WZ] prefix.
+        assertFalse("Line 1 should not start with [GM+WZ]: ${avgCard.bodyLines.first()}", avgCard.bodyLines.first().startsWith("[GM+WZ]"))
         assertTrue(avgCard.fullBigText.contains("AVG 48"))
+        assertTrue(avgCard.fullBigText.contains("[GM+WZ]"))
         listOf("⬛", "🟦", "🟨", "🟥", "🟩").forEach { block ->
             assertFalse("Unexpected emoji block $block in ${avgCard.fullBigText}", avgCard.fullBigText.contains(block))
         }
+
+        // Standard card without hazard/avg zone shows compact lane guide.
+        val laneCard = chromatic.render(baseSnapshot().copy(averageSpeedZone = null))
+        assertTrue("Expected compact lane line in ${laneCard.fullBigText}", laneCard.fullBigText.contains("Làn:"))
     }
 
     @Test

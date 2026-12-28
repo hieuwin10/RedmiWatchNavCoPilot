@@ -1,6 +1,8 @@
 package com.redmiwatch.navcopilot.hud.cockpit
 
+import com.redmiwatch.navcopilot.core.model.GatekeeperState
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
+import java.text.BreakIterator
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
@@ -83,6 +85,37 @@ fun formatTrackDurationVi(startMs: Long, endMs: Long): String {
     val hours = diffMinutes / 60
     val mins = diffMinutes % 60
     return "${hours}g ${mins}p"
+}
+
+/**
+ * Computes normalized turn-approach fill (0.05f..1.0f) that grows toward 1.0f as the rider
+ * approaches the upcoming maneuver inside milestoneRefMeters.
+ */
+fun computeTurnApproachProgress(distanceMeters: Int?, milestoneRefMeters: Int = 500): Float {
+    if (distanceMeters == null || distanceMeters < 0) return 0.05f
+    val ref = milestoneRefMeters.coerceAtLeast(50).toFloat()
+    val ratio = 1f - (distanceMeters.toFloat() / ref)
+    return ratio.coerceIn(0.05f, 1f)
+}
+
+/** Safely returns the first user-perceived grapheme cluster so ZWJ/variation-selector emoji stay intact. */
+fun extractFirstGrapheme(input: String, fallback: String = "⭐"): String {
+    val trimmed = input.trim()
+    if (trimmed.isEmpty()) return fallback
+    val it = BreakIterator.getCharacterInstance(Locale.ROOT)
+    it.setText(trimmed)
+    val start = it.first()
+    val end = it.next()
+    return if (end != BreakIterator.DONE && end > start) trimmed.substring(start, end) else fallback
+}
+
+/** Translates raw GatekeeperState enums into crisp rider-friendly Vietnamese labels. */
+fun formatGatekeeperStatusVi(state: GatekeeperState): String = when (state) {
+    GatekeeperState.SLEEP_DISCONNECTED -> "Chờ kết nối"
+    GatekeeperState.WATCH_CONNECTED_STANDBY -> "Đã nối • Sẵn sàng"
+    GatekeeperState.ACTIVE_RIDE_CO_PILOT -> "Đang dẫn đường"
+    GatekeeperState.ACTIVE_WRIST_VOICE_SCO -> "Đang gọi Gemini"
+    GatekeeperState.ARRIVAL_COOLDOWN -> "Đã đến đích"
 }
 
 /**

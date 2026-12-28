@@ -16,31 +16,51 @@ import com.redmiwatch.navcopilot.core.model.WatchOutputEvent
 import com.redmiwatch.navcopilot.core.model.WazeHazardBanner
 import com.redmiwatch.navcopilot.watchrender.layer1.ChromaticGnaviNotificationRenderer
 import com.redmiwatch.navcopilot.watchrender.layer1.MiFitnessNotificationDispatcher
+import com.redmiwatch.navcopilot.watchrender.layer2.GnaviWazeWatchRasterRenderer
+import com.redmiwatch.navcopilot.watchrender.layer2.LocalRouteGeometry
+import com.redmiwatch.navcopilot.watchrender.layer2.RasterMapFrame
+import com.redmiwatch.navcopilot.watchrender.transport.TransportKind
+import com.redmiwatch.navcopilot.watchrender.transport.WatchTransportRegistry
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 /**
- * Consumes WatchOutputEvent from DualNavFusionEngine, renders Layer 1 tactical cards,
- * dispatches them via MiFitnessNotificationDispatcher, and exposes live state for Watch Twin Preview.
+ * Consumes WatchOutputEvent from DualNavFusionEngine, renders both:
+ * - Layer 2 full-color 410x502 / 502x410 Watch Map (primary hero experience)
+ * - Layer 1 clean HyperOS notification card (stock Mi Fitness realtime delivery + haptics)
+ * Dispatches through the active WatchTransportRegistry adapter while guaranteeing
+ * realtime notifications & hazard haptics on stock watches.
  * Policy: NEVER speaks navigation/traffic TTS (only watch HUD + haptics).
  */
 class WatchOutputEventConsumer(
     private val gatekeeper: WatchConnectionGatekeeper,
     private val renderer: ChromaticGnaviNotificationRenderer,
     private val dispatcher: MiFitnessNotificationDispatcher,
-    private val colorModeProvider: () -> WatchMapColorMode = { WatchMapColorMode.CHROMATIC_EMOJI_GNAVI },
+    private val colorModeProvider: () -> WatchMapColorMode = { WatchMapColorMode.FULL_COLOR_RASTER_410X502 },
     private val watchRotationProvider: () -> WatchDisplayRotation = { WatchDisplayRotation.DEG_0 },
-    private val fontProfileProvider: () -> WatchFontProfile = { WatchFontProfile() }
+    private val fontProfileProvider: () -> WatchFontProfile = { WatchFontProfile() },
+    private val rasterRenderer: GnaviWazeWatchRasterRenderer? = null,
+    private val transportRegistry: WatchTransportRegistry? = null,
+    private val isNightModeProvider: () -> Boolean = { true },
+    private val routeGeometryProvider: (TacticalNavSnapshot) -> LocalRouteGeometry? = { null }
 ) {
     private val _latestSnapshot = MutableStateFlow<TacticalNavSnapshot?>(null)
     val latestSnapshot: StateFlow<TacticalNavSnapshot?> = _latestSnapshot.asStateFlow()
 
     private val _latestRenderedCard = MutableStateFlow<RenderedWatchTextCard?>(null)
     val latestRenderedCard: StateFlow<RenderedWatchTextCard?> = _latestRenderedCard.asStateFlow()
+
+    private val _latestRasterFrame = MutableStateFlow<RasterMapFrame?>(null)
+    val latestRasterFrame: StateFlow<RasterMapFrame?> = _latestRasterFrame.asStateFlow()
+
+    private val _lastTransportFeedback = MutableStateFlow<String?>(null)
+    val lastTransportFeedback: StateFlow<String?> = _lastTransportFeedback.asStateFlow()
 
     fun mapToSnapshot(event: WatchOutputEvent): TacticalNavSnapshot {
         val nav = event.navFrame
@@ -141,6 +161,8 @@ class WatchOutputEventConsumer(
             dispatcher.clearAllWatchCards()
             _latestSnapshot.value = null
             _latestRenderedCard.value = null
+            _latestRasterFrame.value = null
+            _lastTransportFeedback.value = null
             return
         }
 
@@ -149,16 +171,91 @@ class WatchOutputEventConsumer(
         _latestSnapshot.value = snapshot
         _latestRenderedCard.value = rendered
 
+        val activeAdapter = transportRegistry?.activeAdapter()
+        val shouldRenderRaster = rasterRenderer != null &&
+            snapshot.colorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502
+        val frame: RasterMapFrame? = if (shouldRenderRaster) {
+            val encodePng = activeAdapter?.capabilities?.supportsRasterPngFrames == true
+            withContext(Dispatchers.Default) {
+                val geom = routeGeometryProvider(snapshot) ?: rasterRenderer!!.synthesizeFallbackGeometry(snapshot)
+                rasterRenderer!!.renderFrameFast(
+                    snapshot = snapshot,
+                    geometry = geom,
+                    isNightMode = isNightModeProvider(),
+                    encodePng = encodePng
+                )
+            }.also { _latestRasterFrame.value = it }
+        } else {
+            null
+        }
+
         if (!gatekeeper.isWatchConnectedFast && !gatekeeper.isLabBypassEnabled.value) return
         if (event.priority == DispatchPriority.SILENT_HUD_ONLY) return
 
-        // Silent restore clears preempt cards without re-vibrating the watch.
-        dispatcher.dispatchToWatch(
-            card = rendered,
-            shouldVibrate = event.shouldVibrate,
-            isSilentRestore = event.isSilentRestore
-        )
+        var pushedRaster = false
+        if (activeAdapter != null && activeAdapter.capabilities.supportsRasterPngFrames && frame != null) {
+            pushedRaster = activeAdapter.pushRasterFrame(frame, snapshot)
+            _lastTransportFeedback.value = if (pushedRaster) {
+                "Đã đẩy bản đồ ${frame.width}×${frame.height} (${frame.rotation.degrees}°) qua ${activeAdapter.kind.labelVi}"
+            } else {
+                "Chưa gửi được qua ${activeAdapter.kind.labelVi}"
+            }
+        } else if (activeAdapter?.kind == TransportKind.GADGETBRIDGE_BLE) {
+            val ok = activeAdapter.pushTextCard(rendered)
+            _lastTransportFeedback.value = if (ok) "Đã đẩy thẻ qua Gadgetbridge BLE" else "Gadgetbridge BLE chưa sẵn sàng"
+        }
+
+        // Always keep realtime stock Mi Fitness delivery & hazard preemption active.
+        val shouldPostStock = activeAdapter == null ||
+            activeAdapter.kind == TransportKind.STOCK_MI_FITNESS_TEXT ||
+            event.priority == DispatchPriority.PREEMPT_IMMEDIATE ||
+            !pushedRaster
+
+        if (shouldPostStock) {
+            // Silent restore clears preempt cards without re-vibrating the watch.
+            val ok = dispatcher.dispatchToWatch(
+                card = rendered,
+                shouldVibrate = event.shouldVibrate,
+                isSilentRestore = event.isSilentRestore
+            )
+            if (activeAdapter == null || activeAdapter.kind == TransportKind.STOCK_MI_FITNESS_TEXT) {
+                _lastTransportFeedback.value = if (ok) {
+                    "Đã cập nhật thẻ Mi Fitness (${dispatcher.lastDispatchLatencyMs.value}ms)"
+                } else {
+                    null
+                }
+            }
+        }
         // Intentionally NO traffic/navigation TTS here (reserved exclusively for Wrist Gemini in M5).
+    }
+
+    /** Renders a fresh Watch Map frame off the UI thread and optionally dispatches it to the active raster transport. */
+    suspend fun renderAndPreviewMap(
+        snapshot: TacticalNavSnapshot,
+        pushToActiveRasterTransport: Boolean = false
+    ): RasterMapFrame? {
+        val rr = rasterRenderer ?: return null
+        val activeAdapter = transportRegistry?.activeAdapter()
+        val encodePng = pushToActiveRasterTransport && activeAdapter?.capabilities?.supportsRasterPngFrames == true
+        val frame = withContext(Dispatchers.Default) {
+            val geom = routeGeometryProvider(snapshot) ?: rr.synthesizeFallbackGeometry(snapshot)
+            rr.renderFrameFast(
+                snapshot = snapshot,
+                geometry = geom,
+                isNightMode = isNightModeProvider(),
+                encodePng = encodePng
+            )
+        }
+        _latestRasterFrame.value = frame
+        if (pushToActiveRasterTransport && activeAdapter?.capabilities?.supportsRasterPngFrames == true) {
+            val ok = activeAdapter.pushRasterFrame(frame, snapshot)
+            _lastTransportFeedback.value = if (ok) {
+                "Đã xuất bản đồ ${frame.width}×${frame.height} (${frame.rotation.degrees}°) qua ${activeAdapter.kind.labelVi}"
+            } else {
+                "Lỗi xuất bản đồ qua ${activeAdapter.kind.labelVi}"
+            }
+        }
+        return frame
     }
 
     /** Directly renders & updates Watch Twin Preview without pushing to Mi Fitness. */

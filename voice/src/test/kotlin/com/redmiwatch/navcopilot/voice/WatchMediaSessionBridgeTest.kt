@@ -108,4 +108,30 @@ class WatchMediaSessionBridgeTest {
         assertTrue(a1.contains("29km/h"))
         assertTrue(t1.last() != t2.last())
     }
+
+    @Test
+    fun hazardPreservesTurnInfoOnMusicHud() {
+        val snap = TacticalNavSnapshot(
+            timestampMs = 1L,
+            scenario = WatchCardScenario.WAZE_HAZARD_PREEMPT,
+            priority = DispatchPriority.PREEMPT_IMMEDIATE,
+            maneuver = ManeuverType.TURN_RIGHT,
+            distanceToTurnMeters = 487,
+            primaryStreetName = "Võ Văn Kiệt",
+            currentSpeedKmh = 42,
+            speedLimitKmh = 50,
+            etaText = "16:22",
+            remainingMinutesLabel = "32 ph",
+            wazeHazard = com.redmiwatch.navcopilot.core.model.WazeHazardBanner(
+                com.redmiwatch.navcopilot.core.model.HazardType.SPEED_CAMERA,
+                "CAM 50",
+                300,
+                50
+            )
+        )
+        val (title, artist, _) = WatchMusicHudFormatter.formatMetadata(snap, null, 0)
+        assertTrue(title.contains("CAM 50"))
+        assertTrue("Expected turn distance preserved in Music HUD title: $title", title.contains("487m"))
+        assertTrue("Expected speed limit shown when idle: $artist", artist.contains("42/50"))
+    }
 }

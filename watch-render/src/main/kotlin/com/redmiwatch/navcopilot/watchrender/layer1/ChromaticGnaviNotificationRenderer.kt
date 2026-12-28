@@ -40,47 +40,88 @@ class ChromaticGnaviNotificationRenderer(
         val (baseArrow, turnLabel) = resolveGnaviTurnHeader(snapshot.maneuver)
         val arrow = monoRenderer.rotateArrowToken(baseArrow, snapshot.watchDisplayRotation)
         val limit = snapshot.speedLimitKmh ?: 50
-        val title = when (snapshot.scenario) {
-            WatchCardScenario.WAZE_HAZARD_PREEMPT -> snapshot.wazeHazard?.let { hz ->
+        val isOver = snapshot.currentSpeedKmh > limit
+        val street = monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Đang dẫn đường" }
+        val badgeSuffix = " [${snapshot.sourceMode.shortBadge}]"
+
+        if (snapshot.scenario == WatchCardScenario.WAZE_HAZARD_PREEMPT) {
+            val title = snapshot.wazeHazard?.let { hz ->
                 "🚨${hazardEmoji(hz.type)} ${hz.titleVi} • ${monoRenderer.formatDistance(hz.distanceMeters)}"
             } ?: "$arrow $dist • $turnLabel"
+
+            val preemptLines = mutableListOf<String>()
+            // Line 1: Preserve upcoming turn instead of repeating the hazard banner
+            preemptLines += "$arrow $dist • $street"
+            // Line 2: Current speed vs limit
+            preemptLines += if (isOver) {
+                "⚡ ${snapshot.currentSpeedKmh}/$limit km/h — GIẢM GA!"
+            } else {
+                "${snapshot.currentSpeedKmh}/$limit km/h • An toàn"
+            }
+            // Line 3: Compact ETA + source badge
+            preemptLines += "${snapshot.remainingMinutesLabel} • ${snapshot.etaText}$badgeSuffix"
+
+            val fittedPreempt = preemptLines.take(profile.maxBodyLines).map {
+                lineCalc.fitSingleLine(glyphs.sanitizeCustomString(it, profile), profile.maxLineVirtualPx)
+            }
+            return RenderedWatchTextCard(
+                title = lineCalc.fitSingleLine(glyphs.sanitizeCustomString(title, profile), 330),
+                bodyLines = fittedPreempt,
+                scenario = snapshot.scenario,
+                priority = DispatchPriority.PREEMPT_IMMEDIATE
+            )
+        }
+
+        val title = when (snapshot.scenario) {
             WatchCardScenario.OVERSPEED_WARNING -> "🚨 QUÁ TỐC ĐỘ! ${snapshot.currentSpeedKmh}/$limit km/h"
             else -> "$arrow $dist • $turnLabel"
         }
 
         val lines = mutableListOf<String>()
 
-        // Line 1: Clean source badge + street name
-        val street = monoRenderer.abbreviateVnStreet(snapshot.primaryStreetName).ifBlank { "Đang dẫn đường" }
-        lines += "[${snapshot.sourceMode.shortBadge}] $street"
+        // Line 1: Full-width street name without [GM+WZ] prefix eating screen width
+        lines += street
 
-        // Line 2 (optional): Waze hazard or average speed zone ribbon without square blocks
+        // Line 2 (optional): Waze hazard, average speed zone, or crisp 1-line lane guide
         val hazardRibbon = buildWazeRibbon(snapshot)
         if (hazardRibbon != null) {
             lines += hazardRibbon
-        } else {
-            snapshot.averageSpeedZone?.let { avg ->
-                lines += "AVG ${avg.recommendedSpeedKmh} km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
+        } else if (snapshot.averageSpeedZone != null) {
+            val avg = snapshot.averageSpeedZone!!
+            lines += "AVG ${avg.recommendedSpeedKmh} km/h • ${monoRenderer.formatDistance(avg.remainingMeters)} (${avg.progressPercent}%)"
+        } else if (snapshot.lanes.isNotEmpty()) {
+            val laneTokens = snapshot.lanes.take(5).joinToString(" | ") { slot ->
+                val laneArrow = when (slot.direction) {
+                    ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT -> "←"
+                    ManeuverType.SLIGHT_LEFT, ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> "↖"
+                    ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT -> "→"
+                    ManeuverType.SLIGHT_RIGHT, ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> "↗"
+                    else -> "↑"
+                }
+                if (slot.isRecommended) "[$laneArrow]" else "·"
             }
+            lines += "Làn: $laneTokens"
         }
 
-        // Line 3: Compact speed + ETA telemetry
-        val isOver = snapshot.currentSpeedKmh > limit
+        // Line 3 (+4 if needed): Keep speed, ETA, distance, and trailing source badge intact without truncation
         val minSuffix = snapshot.speedMinKmh?.let { " (min $it)" }.orEmpty()
         val speedPart = "${snapshot.currentSpeedKmh}/$limit km/h${if (isOver) "!" else ""}$minSuffix"
-        val telemetryLine = "$speedPart • ${snapshot.remainingMinutesLabel} • ${snapshot.etaText}"
+        val etaPart = "${snapshot.remainingMinutesLabel} • ${snapshot.etaText}"
         val distLabel = snapshot.remainingDistanceLabel.trim()
-        val withDist = if (distLabel.isNotBlank() && distLabel != "-- km") {
-            "$telemetryLine • $distLabel"
-        } else {
-            telemetryLine
-        }
-        if (lineCalc.measureVirtualPx(withDist) <= profile.maxLineVirtualPx) {
-            lines += withDist
-        } else {
-            lines += telemetryLine
-            if (distLabel.isNotBlank() && distLabel != "-- km") {
-                lines += "Còn lại: $distLabel"
+        val hasDist = distLabel.isNotBlank() && distLabel != "-- km"
+        val withDist = if (hasDist) "$speedPart • $etaPart • $distLabel$badgeSuffix" else "$speedPart • $etaPart$badgeSuffix"
+        val telemetryWithBadge = "$speedPart • $etaPart$badgeSuffix"
+        when {
+            lineCalc.measureVirtualPx(withDist) <= profile.maxLineVirtualPx -> {
+                lines += withDist
+            }
+            lineCalc.measureVirtualPx(telemetryWithBadge) <= profile.maxLineVirtualPx -> {
+                lines += telemetryWithBadge
+                if (hasDist) lines += "Còn lại: $distLabel"
+            }
+            else -> {
+                lines += "$speedPart • $etaPart"
+                lines += if (hasDist) "Còn lại: $distLabel$badgeSuffix" else badgeSuffix.trim()
             }
         }
 
@@ -91,9 +132,11 @@ class ChromaticGnaviNotificationRenderer(
             title = lineCalc.fitSingleLine(glyphs.sanitizeCustomString(title, profile), 330),
             bodyLines = fitted,
             scenario = snapshot.scenario,
-            priority = if (snapshot.scenario == WatchCardScenario.WAZE_HAZARD_PREEMPT ||
-                snapshot.scenario == WatchCardScenario.OVERSPEED_WARNING
-            ) DispatchPriority.PREEMPT_IMMEDIATE else snapshot.priority
+            priority = if (snapshot.scenario == WatchCardScenario.OVERSPEED_WARNING) {
+                DispatchPriority.PREEMPT_IMMEDIATE
+            } else {
+                snapshot.priority
+            }
         )
     }
 

@@ -77,10 +77,19 @@ import com.redmiwatch.navcopilot.data.health.ImportedWatchWorkoutTrack
 import com.redmiwatch.navcopilot.data.health.WatchGnssSyncRepository
 import com.redmiwatch.navcopilot.watchrender.layer2.FloydSteinbergQuantizer
 import com.redmiwatch.navcopilot.watchrender.layer2.Gen2WatchfaceBinPackager
+import com.redmiwatch.navcopilot.watchrender.layer2.GeoPoint
 import com.redmiwatch.navcopilot.watchrender.transport.TransportKind
 import com.redmiwatch.navcopilot.watchrender.transport.WatchfacePhotoSyncAdapter
+import com.redmiwatch.navcopilot.core.model.NavSourceMode
+import com.redmiwatch.navcopilot.map.engine.style.MapHazardPin
+import com.redmiwatch.navcopilot.voice.trigger.WatchMusicHudFormatter
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -187,6 +196,7 @@ class MainActivity : ComponentActivity() {
             val speedTelemetry by app.speedometerEngine.telemetry.collectAsState()
 
             val fusedUiState by app.dualNavFusionEngine.uiState.collectAsState()
+            val latestWatchSnapshot by app.watchOutputEventConsumer.latestSnapshot.collectAsState()
             val latestRenderedCard by app.watchOutputEventConsumer.latestRenderedCard.collectAsState()
             val lastDispatchedCard by app.watchNotificationDispatcher.lastDispatchedCard.collectAsState()
             val lastDispatchLatencyMs by app.watchNotificationDispatcher.lastDispatchLatencyMs.collectAsState()
@@ -201,7 +211,18 @@ class MainActivity : ComponentActivity() {
             var hasHealthConnectPerms by remember { mutableStateOf(false) }
             var lastLayer2Summary by remember { mutableStateOf<String?>(null) }
             var latestLayer2PngBytes by remember { mutableStateOf<ByteArray?>(null) }
+            var latestLayer2UprightBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            var latestLayer2RawBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+            var isDemoPreviewEnabled by remember { mutableStateOf(false) }
+            var watchMapFeedback by remember { mutableStateOf<String?>(null) }
             var gnssStatusMessage by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(watchMapFeedback) {
+                if (watchMapFeedback != null) {
+                    delay(4_000L)
+                    watchMapFeedback = null
+                }
+            }
 
             val persistTrack: suspend (ImportedWatchWorkoutTrack) -> Unit = { track ->
                 app.database.rideTrackDao().upsert(
@@ -332,9 +353,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            LaunchedEffect(isNightAmoled) {
+                app.isNightModeActive = isNightAmoled
+            }
+
+            val isLiveNavigating = fusedUiState.currentNav != null ||
+                fusedUiState.sourceMode != NavSourceMode.STANDBY ||
+                (manualSpeedoWhenIdle && (speedTelemetry?.speedKmh ?: 0) > 0)
+            val isStandby = !isLiveNavigating && !isLabBypassEnabled && !isDemoPreviewEnabled
+
             val demoRoute = remember { GnaviWazeMapStyleBuilder.defaultSaigonVoVanKietDemoRoute() }
             val demoHazards = remember { GnaviWazeMapStyleBuilder.defaultSaigonDemoHazards() }
-            val defaultManeuver = remember { ActiveManeuverUiModel() }
+            val standbyManeuver = remember {
+                ActiveManeuverUiModel(
+                    maneuverType = ManeuverType.STRAIGHT,
+                    distanceText = "--",
+                    distanceMeters = null,
+                    actionLabelVi = "Sẵn sàng",
+                    streetName = "Mở Google Maps / Waze",
+                    laneHints = emptyList(),
+                    recommendedLanes = emptyList()
+                )
+            }
+            val defaultManeuver = remember { ActiveManeuverUiModel(distanceMeters = 487) }
             val defaultTripSummary = remember {
                 TripSummaryMetrics(
                     remainingMinutes = 32,
@@ -347,27 +388,72 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            val liveManeuver = remember(fusedUiState.currentNav) {
-                val nav = fusedUiState.currentNav ?: return@remember defaultManeuver
+            val activeRoutePoints = remember(isStandby, isDemoPreviewEnabled, isLabBypassEnabled, demoRoute) {
+                if (isDemoPreviewEnabled || isLabBypassEnabled) demoRoute else emptyList()
+            }
+            LaunchedEffect(activeRoutePoints) {
+                app.activeRouteGeoPoints = activeRoutePoints.map { GeoPoint(it.lat, it.lng) }
+            }
+
+            val activeHazardPins = remember(isStandby, isDemoPreviewEnabled, isLabBypassEnabled, fusedUiState.activeAlerts, speedTelemetry?.latitude, speedTelemetry?.longitude, demoHazards) {
+                val baseLat = speedTelemetry?.latitude?.takeIf { it != 0.0 }
+                val baseLng = speedTelemetry?.longitude?.takeIf { it != 0.0 }
+                when {
+                    fusedUiState.activeAlerts.isNotEmpty() && baseLat != null && baseLng != null -> {
+                        fusedUiState.activeAlerts.take(6).mapIndexed { idx, hz ->
+                            val offsetNorthDeg = ((hz.distanceMeters ?: (180 + idx * 120)) / 111_320.0)
+                            MapHazardPin(
+                                id = hz.id,
+                                lat = baseLat + offsetNorthDeg,
+                                lng = baseLng,
+                                label = "${hz.emoji} ${hz.shortTitleVi}${hz.speedLimitKmh?.let { " $it" }.orEmpty()}",
+                                isCritical = hz.isCritical
+                            )
+                        }
+                    }
+                    isDemoPreviewEnabled || isLabBypassEnabled -> demoHazards
+                    else -> emptyList()
+                }
+            }
+
+            val liveManeuver = remember(
+                fusedUiState.currentNav,
+                fusedUiState.sourceMode,
+                fusedUiState.currentStreet,
+                isStandby,
+                isDemoPreviewEnabled,
+                isLabBypassEnabled
+            ) {
+                val nav = fusedUiState.currentNav
+                if (nav == null) {
+                    return@remember when {
+                        isDemoPreviewEnabled || isLabBypassEnabled -> defaultManeuver
+                        fusedUiState.sourceMode == NavSourceMode.WAZE_FREE_DRIVE -> ActiveManeuverUiModel(
+                            maneuverType = ManeuverType.STRAIGHT,
+                            distanceText = "--",
+                            distanceMeters = null,
+                            actionLabelVi = "Radar tự do",
+                            streetName = fusedUiState.currentStreet.ifBlank { "Đang chạy tự do" },
+                            laneHints = emptyList(),
+                            recommendedLanes = emptyList()
+                        )
+                        else -> standbyManeuver
+                    }
+                }
                 val (_, labelVi) = nav.maneuver.toGlyphAndViLabel()
                 val distText = nav.distanceDisplay?.takeIf { it.isNotBlank() }
                     ?: nav.distanceMeters?.let { m -> if (m >= 1000) "%.1f km".format(m / 1000f) else "$m m" }
                     ?: "--"
                 val laneItems = nav.laneGuidance.map { hint ->
                     LaneUiItem(
-                        glyph = hint.allowedDirections.firstOrNull()?.toGlyphAndViLabel()?.first ?: "⬆️",
+                        glyph = hint.allowedDirections.firstOrNull()?.toGlyphAndViLabel()?.first ?: "↑",
                         isRecommended = hint.isRecommended
-                    )
-                }.ifEmpty {
-                    listOf(
-                        LaneUiItem("↖", isRecommended = false),
-                        LaneUiItem("⬆️", isRecommended = false),
-                        LaneUiItem("↗", isRecommended = true)
                     )
                 }
                 ActiveManeuverUiModel(
                     maneuverType = nav.maneuver,
                     distanceText = distText,
+                    distanceMeters = nav.distanceMeters,
                     actionLabelVi = labelVi,
                     streetName = nav.streetName.ifBlank { fusedUiState.currentStreet.ifBlank { "Đang dẫn đường" } },
                     laneHints = laneItems.map { it.glyph },
@@ -396,8 +482,25 @@ class MainActivity : ComponentActivity() {
             }
 
             val buildWatchSnapshotForRaster: () -> TacticalNavSnapshot = {
-                (app.watchOutputEventConsumer.latestSnapshot.value
-                    ?: TacticalNavSnapshot(
+                val base = app.watchOutputEventConsumer.latestSnapshot.value
+                when {
+                    base != null && !isDemoPreviewEnabled -> base.copy(watchDisplayRotation = watchDisplayRotation)
+                    isStandby -> TacticalNavSnapshot(
+                        timestampMs = System.currentTimeMillis(),
+                        scenario = WatchCardScenario.STANDARD_MANEUVER,
+                        priority = DispatchPriority.SILENT_HUD_ONLY,
+                        watchDisplayRotation = watchDisplayRotation,
+                        maneuver = ManeuverType.STRAIGHT,
+                        distanceToTurnMeters = 0,
+                        primaryStreetName = "",
+                        currentSpeedKmh = speedTelemetry?.speedKmh ?: 0,
+                        speedLimitKmh = configuredSpeedLimitKmh,
+                        etaText = "--:--",
+                        remainingMinutesLabel = "-- ph",
+                        remainingDistanceLabel = "-- km",
+                        routeProgressRatio = 0.05f
+                    )
+                    else -> TacticalNavSnapshot(
                         timestampMs = System.currentTimeMillis(),
                         scenario = WatchCardScenario.STANDARD_MANEUVER,
                         priority = DispatchPriority.MILESTONE_NORMAL,
@@ -411,28 +514,110 @@ class MainActivity : ComponentActivity() {
                         remainingMinutesLabel = (fusedUiState.tripSummary ?: defaultTripSummary).remainingMinutesLabel,
                         remainingDistanceLabel = (fusedUiState.tripSummary ?: defaultTripSummary).remainingDistanceLabel,
                         routeProgressRatio = (fusedUiState.tripSummary ?: defaultTripSummary).progressRatio
-                    )).copy(watchDisplayRotation = watchDisplayRotation)
+                    )
+                }
             }
 
             val renderLayer2Async: suspend (exportBin: Boolean) -> Unit = { exportBin ->
                 val snap = buildWatchSnapshotForRaster()
+                val gpsSample = speedTelemetry
+                val routeForWatch = activeRoutePoints
                 val result = withContext(Dispatchers.Default) {
-                    val frame = app.rasterRenderer.renderFrame(snap, isNightMode = isNightAmoled)
-                    if (exportBin) {
+                    val projected = if (gpsSample != null && gpsSample.latitude != 0.0 && gpsSample.longitude != 0.0 && routeForWatch.size >= 2) {
+                        app.rasterRenderer.projectRouteToLocalMeters(
+                            vehicleLat = gpsSample.latitude,
+                            vehicleLng = gpsSample.longitude,
+                            bearingDegrees = gpsSample.bearingDegrees,
+                            routePoints = routeForWatch.map { GeoPoint(it.lat, it.lng) },
+                            hazardPoints = activeHazardPins.map { GeoPoint(it.lat, it.lng) }
+                        )
+                    } else {
+                        null
+                    }
+                    val geom = projected ?: app.rasterRenderer.synthesizeFallbackGeometry(snap)
+                    val frame = app.rasterRenderer.renderFrameFast(
+                        snapshot = snap,
+                        geometry = geom,
+                        isNightMode = isNightAmoled,
+                        encodePng = exportBin
+                    )
+                    // Build upright preview copy WITHOUT recycling frame.bitmap (raw bitmap may also be displayed in Lab).
+                    val rawBmp = frame.bitmap
+                    val uprightBmp: Bitmap? = if (rawBmp != null) {
+                        if (snap.watchDisplayRotation != WatchDisplayRotation.DEG_0) {
+                            val matrix = Matrix().apply { postRotate(-snap.watchDisplayRotation.degrees.toFloat()) }
+                            Bitmap.createBitmap(rawBmp, 0, 0, rawBmp.width, rawBmp.height, matrix, true)
+                        } else {
+                            rawBmp
+                        }
+                    } else {
+                        null
+                    }
+                    val binResult = if (exportBin) {
                         val quantized = FloydSteinbergQuantizer.quantize240(frame.rawRgba)
                         val binBytes = Gen2WatchfaceBinPackager.packExperimentalBin(quantized, frame.rotation.degrees)
                         val hdr = Gen2WatchfaceBinPackager.parseAndVerifyHeader(binBytes)
-                        Triple(frame, binBytes.size, hdr != null)
+                        binBytes.size to (hdr != null)
                     } else {
-                        Triple(frame, 0, true)
+                        0 to true
                     }
+                    Triple(frame, uprightBmp, binResult)
                 }
-                val (frame, binSize, crcOk) = result
-                latestLayer2PngBytes = frame.compressedPngBytes
+                val (frame, uprightBmp, binPair) = result
+                val (binSize, crcOk) = binPair
+                if (frame.bitmap != null) {
+                    latestLayer2RawBitmap = frame.bitmap!!.asImageBitmap()
+                }
+                if (uprightBmp != null) {
+                    latestLayer2UprightBitmap = uprightBmp.asImageBitmap()
+                }
+                if (frame.compressedPngBytes.isNotEmpty()) {
+                    latestLayer2PngBytes = frame.compressedPngBytes
+                }
                 if (exportBin) {
+                    val activeAdapter = app.watchTransportRegistry.activeAdapter()
                     val photoSync = app.watchTransportRegistry.adapterFor(TransportKind.WATCHFACE_PHOTO_SYNC) as? WatchfacePhotoSyncAdapter
                     val exported = photoSync?.pushRasterFrame(frame, snap) ?: false
+                    var pushedStockCard = false
+                    if (activeAdapter.capabilities.supportsRasterPngFrames && activeAdapter.kind != TransportKind.WATCHFACE_PHOTO_SYNC) {
+                        activeAdapter.pushRasterFrame(frame, snap)
+                    } else if (activeAdapter.kind == TransportKind.STOCK_MI_FITNESS_TEXT && !isStandby) {
+                        val card = app.chromaticGnaviNotificationRenderer.render(snap, watchFontProfile)
+                        pushedStockCard = app.watchNotificationDispatcher.dispatchToWatch(card, shouldVibrate = true, isSilentRestore = false)
+                    }
                     lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .bin3652=${binSize / 1024}KB | CRC=${if (crcOk) "OK" else "ERR"} | Saved=$exported"
+                    watchMapFeedback = when {
+                        pushedStockCard -> "Đã xuất 410×502 PNG + .bin3652 & đồng bộ thẻ sang Mi Fitness"
+                        exported -> "Đã xuất Map ${frame.width}×${frame.height} (${frame.rotation.degrees}°) • PNG ${frame.compressedPngBytes.size / 1024}KB • .bin3652 ${if (crcOk) "CRC OK" else "ERR"}"
+                        else -> "Đã tạo xem trước Map ${frame.width}×${frame.height} (${frame.rotation.degrees}°)"
+                    }
+                }
+            }
+
+            val pushCleanWatchTestCard: () -> Unit = {
+                scope.launch {
+                    val testCard = RenderedWatchTextCard(
+                        title = "↱ 487m • Rẽ phải",
+                        bodyLines = listOf(
+                            "Võ Văn Kiệt",
+                            "📸 Cam 50 • 300m",
+                            "29/50 km/h • 32 ph • 16:22 [GM+WZ]"
+                        ),
+                        scenario = WatchCardScenario.STANDARD_MANEUVER,
+                        priority = DispatchPriority.PREEMPT_IMMEDIATE
+                    )
+                    val ok = app.watchNotificationDispatcher.dispatchToWatch(
+                        card = testCard,
+                        shouldVibrate = true,
+                        isSilentRestore = false
+                    )
+                    val msg = if (ok) {
+                        "Đã đẩy thẻ test gọn sang Mi Fitness (${app.watchNotificationDispatcher.lastDispatchLatencyMs.value}ms)"
+                    } else {
+                        "Chưa đẩy được: hãy bật Lab Bypass hoặc kết nối đồng hồ & cấp POST_NOTIFICATIONS"
+                    }
+                    doctorStatusToast = msg
+                    watchMapFeedback = msg
                 }
             }
 
@@ -459,21 +644,44 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            LaunchedEffect(watchColorMode, watchDisplayRotation, isNightAmoled, fusedUiState.currentNav?.maneuverKey, speedTelemetry?.speedKmh) {
+            val throttledSpeedBucket = (speedTelemetry?.speedKmh ?: -1) / 3
+            LaunchedEffect(
+                watchColorMode,
+                watchDisplayRotation,
+                isNightAmoled,
+                isStandby,
+                isDemoPreviewEnabled,
+                fusedUiState.currentNav?.maneuverKey,
+                fusedUiState.activeHazard?.id,
+                throttledSpeedBucket
+            ) {
                 if (watchColorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502) {
                     renderLayer2Async(false)
                 }
             }
 
-            val liveHazardBannerText = remember(fusedUiState.activeHazard, fusedUiState.activeAlerts) {
+            val liveHazardBannerText = remember(fusedUiState.activeHazard, fusedUiState.activeAlerts, isStandby, isDemoPreviewEnabled) {
                 val hz = fusedUiState.activeHazard ?: fusedUiState.activeAlerts.firstOrNull()
-                if (hz != null) {
-                    val limitPart = hz.speedLimitKmh?.let { " $it" }.orEmpty()
-                    val distPart = hz.distanceMeters?.let { " • $it m" }.orEmpty()
-                    "${hz.emoji} ${hz.shortTitleVi}$limitPart$distPart"
-                } else {
-                    "📸 Cam phạt nguội 50 • 300 m (Chờ radar Waze/WYN)"
+                when {
+                    hz != null -> {
+                        val limitPart = hz.speedLimitKmh?.let { " $it" }.orEmpty()
+                        val distPart = hz.distanceMeters?.let { " • $it m" }.orEmpty()
+                        "${hz.emoji} ${hz.shortTitleVi}$limitPart$distPart"
+                    }
+                    isDemoPreviewEnabled -> "📸 Cam phạt nguội 50 • 300 m (Demo)"
+                    else -> null
                 }
+            }
+
+            val (musicHudTitle, musicHudSubtitle) = remember(
+                latestWatchSnapshot,
+                externalMediaState,
+                isStandby,
+                isDemoPreviewEnabled
+            ) {
+                val snap = if (isStandby && !isDemoPreviewEnabled) null else buildWatchSnapshotForRaster()
+                val formatted = WatchMusicHudFormatter.formatMetadata(snap, externalMediaState, 0)
+                formatted.first.replace("\u200B", "").replace("\u200C", "") to formatted.second
             }
 
             LaunchedEffect(speedTelemetry?.speedKmh) {
@@ -515,8 +723,8 @@ class MainActivity : ComponentActivity() {
                             activeManeuver = liveManeuver,
                             tripSummary = fusedUiState.tripSummary ?: defaultTripSummary,
                             hazardBannerText = liveHazardBannerText,
-                            routePoints = demoRoute,
-                            hazardPins = demoHazards,
+                            routePoints = activeRoutePoints,
+                            hazardPins = activeHazardPins,
                             savedPlaces = savedPlaces,
                             destinationInput = destinationInput,
                             preferredTravelMode = preferredTravelMode,
@@ -544,6 +752,15 @@ class MainActivity : ComponentActivity() {
                             layer2PreviewPngBytes = latestLayer2PngBytes,
                             doctorBlockedCount = doctorBlockedCount,
                             nextManeuverType = fusedUiState.currentNav?.nextManeuver,
+                            isStandby = isStandby,
+                            layer2PreviewBitmap = latestLayer2UprightBitmap,
+                            watchMapFeedbackMessage = watchMapFeedback,
+                            activeTransportLabel = activeTransportKind.labelVi,
+                            musicHudTitle = musicHudTitle,
+                            musicHudSubtitle = musicHudSubtitle,
+                            isDemoPreviewEnabled = isDemoPreviewEnabled,
+                            onToggleDemoPreview = { enabled -> isDemoPreviewEnabled = enabled },
+                            onPushQuickWatchCard = pushCleanWatchTestCard,
                             onLaunchGeminiDestination = { query ->
                                 destinationInput = query
                                 scope.launch {
@@ -723,28 +940,7 @@ class MainActivity : ComponentActivity() {
                                 doctorStatusToast = "Đã quét lại trạng thái quyền & Waze Data API"
                             },
                             onFireChromaTestCard = {
-                                scope.launch {
-                                    val testCard = RenderedWatchTextCard(
-                                        title = "↱ 487m • Rẽ phải",
-                                        bodyLines = listOf(
-                                            "[GM+WZ] Võ Văn Kiệt",
-                                            "📸 Cam 50 • 300m",
-                                            "29/50 km/h • 32 ph • 16:22"
-                                        ),
-                                        scenario = WatchCardScenario.STANDARD_MANEUVER,
-                                        priority = DispatchPriority.PREEMPT_IMMEDIATE
-                                    )
-                                    val ok = app.watchNotificationDispatcher.dispatchToWatch(
-                                        card = testCard,
-                                        shouldVibrate = true,
-                                        isSilentRestore = false
-                                    )
-                                    doctorStatusToast = if (ok) {
-                                        "Đã đẩy thẻ test gọn sang Mi Fitness (${app.watchNotificationDispatcher.lastDispatchLatencyMs.value}ms)"
-                                    } else {
-                                        "Chưa đẩy được: hãy bật Lab Bypass hoặc kết nối đồng hồ & cấp POST_NOTIFICATIONS"
-                                    }
-                                }
+                                pushCleanWatchTestCard()
                             },
                             onItemPrimaryAction = { id ->
                                 when (id) {
@@ -953,6 +1149,9 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { renderLayer2Async(true) }
                             },
                             layer2PreviewPngBytes = latestLayer2PngBytes,
+                            isNightAmoled = isNightAmoled,
+                            layer2PreviewBitmap = latestLayer2UprightBitmap,
+                            layer2RawPreviewBitmap = latestLayer2RawBitmap,
                             onSyncHealthConnect = {
                                 if (!isHealthAvailable) {
                                     gnssStatusMessage = "Health Connect chưa khả dụng trên thiết bị này"

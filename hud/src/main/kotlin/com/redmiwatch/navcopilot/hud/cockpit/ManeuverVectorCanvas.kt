@@ -13,6 +13,11 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import com.redmiwatch.navcopilot.core.model.ManeuverType
 import kotlin.math.PI
 import kotlin.math.cos
@@ -29,6 +34,7 @@ fun ManeuverVectorIcon(
     modifier: Modifier = Modifier,
     secondaryTint: Color = tint.copy(alpha = 0.32f)
 ) {
+    val textMeasurer = rememberTextMeasurer()
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
@@ -150,9 +156,9 @@ fun ManeuverVectorIcon(
             ManeuverType.ROUNDABOUT_GENERIC -> {
                 val cx = w * 0.50f
                 val cy = h * 0.50f
-                val r = minOf(w, h) * 0.21f
+                val r = minOf(w, h) * 0.24f
                 // Entry stem
-                drawLine(secondaryTint, Offset(cx, h * 0.86f), Offset(cx, cy + r), strokeW * 0.8f, StrokeCap.Round)
+                drawLine(secondaryTint, Offset(cx, h * 0.88f), Offset(cx, cy + r), strokeW * 0.8f, StrokeCap.Round)
                 // Ring
                 drawCircle(secondaryTint, radius = r, center = Offset(cx, cy), style = dimStroke)
                 val exitAngleDeg = when (maneuver) {
@@ -177,25 +183,33 @@ fun ManeuverVectorIcon(
                     size = Size(r * 2f, r * 2f),
                     style = mainStroke
                 )
-                drawLine(tint, Offset(cx, h * 0.86f), Offset(cx, cy + r), strokeW, StrokeCap.Round)
+                drawLine(tint, Offset(cx, h * 0.88f), Offset(cx, cy + r), strokeW, StrokeCap.Round)
                 val rad = exitAngleDeg * PI / 180.0
                 val start = Offset((cx + cos(rad) * r).toFloat(), (cy + sin(rad) * r).toFloat())
-                val end = Offset((cx + cos(rad) * r * 1.65f).toFloat(), (cy + sin(rad) * r * 1.65f).toFloat())
-                val tip = Offset((cx + cos(rad) * r * 2.02f).toFloat(), (cy + sin(rad) * r * 2.02f).toFloat())
+                val end = Offset((cx + cos(rad) * r * 1.55f).toFloat(), (cy + sin(rad) * r * 1.55f).toFloat())
+                val tip = Offset((cx + cos(rad) * r * 1.90f).toFloat(), (cy + sin(rad) * r * 1.90f).toFloat())
                 drawLine(tint, start, end, strokeW, StrokeCap.Round)
-                drawArrowHead(tint, tip, exitAngleDeg, strokeW * 1.35f)
-                // Small exit dot badge in center
+                drawArrowHead(tint, tip, exitAngleDeg, strokeW * 1.25f)
+                // Crisp exit digit badge in center
                 val exitNum = when (maneuver) {
-                    ManeuverType.ROUNDABOUT_EXIT_1 -> 1
-                    ManeuverType.ROUNDABOUT_EXIT_2 -> 2
-                    ManeuverType.ROUNDABOUT_EXIT_3 -> 3
-                    ManeuverType.ROUNDABOUT_EXIT_4 -> 4
-                    ManeuverType.ROUNDABOUT_EXIT_5 -> 5
-                    else -> 0
+                    ManeuverType.ROUNDABOUT_EXIT_1 -> "1"
+                    ManeuverType.ROUNDABOUT_EXIT_2 -> "2"
+                    ManeuverType.ROUNDABOUT_EXIT_3 -> "3"
+                    ManeuverType.ROUNDABOUT_EXIT_4 -> "4"
+                    ManeuverType.ROUNDABOUT_EXIT_5 -> "5"
+                    else -> ""
                 }
-                if (exitNum > 0) {
-                    drawCircle(tint.copy(alpha = 0.22f), radius = r * 0.56f, center = Offset(cx, cy))
-                    drawCircle(tint, radius = r * 0.22f, center = Offset(cx, cy))
+                if (exitNum.isNotEmpty()) {
+                    drawCircle(tint.copy(alpha = 0.22f), radius = r * 0.72f, center = Offset(cx, cy))
+                    val textSizeSp = ((r * 1.15f) / density).coerceIn(8f, 36f).sp
+                    val measured = textMeasurer.measure(
+                        text = exitNum,
+                        style = TextStyle(color = tint, fontSize = textSizeSp, fontWeight = FontWeight.ExtraBold)
+                    )
+                    drawText(
+                        textLayoutResult = measured,
+                        topLeft = Offset(cx - measured.size.width / 2f, cy - measured.size.height / 2f)
+                    )
                 }
             }
 

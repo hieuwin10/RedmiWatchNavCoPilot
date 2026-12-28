@@ -55,29 +55,29 @@ object FloydSteinbergQuantizer {
 
     private val anchorColorsRgb: IntArray = intArrayOf(
         0x0B101B, // Night AMOLED map bg
+        0x121822, // Night maneuver card bg
         0x1E293B, // Night minor road
         0x334155, // Night major road
         0x475569, // Night major border
-        0xF8F4F0, // Day Google Maps bg
+        0xF6F2EC, // Day Google Maps bg
         0xFDE293, // Day major road fill
         0xF6AD55, // Day major road border
         0x1A73E8, // Google Maps route blue
         0x0D47A1, // Route blue border
-        0x34A853, // Progress green / GPS dot
+        0x0E6245, // Gnavi emerald day card
+        0x00E676, // Progress emerald green
+        0x34A853, // Classic green / GPS dot
         0x00E5FF, // Progress cyan
-        0x38BDF8, // Recenter dot
         0xDC2626, // Waze hazard pill
         0xE53935, // Speed limit ring
         0xFF1744, // Overspeed alert red
-        0x1C1C20, // Maneuver card dark
+        0x1C1C20, // Dark surface card
         0x2A2B32, // Street pill bg
         0x94A3B8, // Muted label gray
         0xCBD5E1, // Secondary text gray
-        0xE2E8F0, // Light label gray
         0xFFFFFF, // Pure white
         0x000000, // Pure black
-        0xFFB300, // Amber warning
-        0x22C55E  // Emerald accent
+        0xFFB300  // Amber warning
     )
 
     /** Deterministic 240-color palette: 24 Gnavi/Waze anchor colors + 216 uniform 6x6x6 RGB cube colors. */

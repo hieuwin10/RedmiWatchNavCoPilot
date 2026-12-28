@@ -60,6 +60,7 @@ data class RideTrackUiItem(
 data class ActiveManeuverUiModel(
     val maneuverType: ManeuverType = ManeuverType.TURN_RIGHT,
     val distanceText: String = "487 m",
+    val distanceMeters: Int? = null,
     val actionLabelVi: String = "Rẽ phải",
     val streetName: String = "Võ Văn Kiệt",
     val laneHints: List<String> = listOf("↖", "⬆️", "↗"),

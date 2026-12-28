@@ -91,4 +91,58 @@ class Layer2RasterAndBin3652Test {
         }.toSet()
         assertEquals("Expected 4 distinct rotated raster buffers", 4, hashes.size)
     }
+
+    @Test
+    fun projectRouteToLocalMetersRotatesHeadingUpAndHandlesShortInput() {
+        assertNull(
+            renderer.projectRouteToLocalMeters(10.75, 106.66, 0f, emptyList())
+        )
+        // Due north of vehicle at bearing 0° => x ~ 0, y < 0 (ahead)
+        val northRoute = listOf(
+            com.redmiwatch.navcopilot.watchrender.layer2.GeoPoint(10.7500, 106.6600),
+            com.redmiwatch.navcopilot.watchrender.layer2.GeoPoint(10.7510, 106.6600)
+        )
+        val facingNorth = renderer.projectRouteToLocalMeters(10.7500, 106.6600, 0f, northRoute)
+        assertNotNull(facingNorth)
+        assertEquals(0f, facingNorth!!.routePolylineMeters[1].x, 1.5f)
+        assertTrue("Expected ahead (-Y) coordinate, got ${facingNorth.routePolylineMeters[1].y}", facingNorth.routePolylineMeters[1].y < -100f)
+
+        // Same point when facing East (90°) => appears to the LEFT (x < 0, y ~ 0)
+        val facingEast = renderer.projectRouteToLocalMeters(10.7500, 106.6600, 90f, northRoute)
+        assertNotNull(facingEast)
+        assertTrue("Expected left (-X) coordinate, got ${facingEast!!.routePolylineMeters[1].x}", facingEast.routePolylineMeters[1].x < -100f)
+        assertEquals(0f, facingEast.routePolylineMeters[1].y, 1.5f)
+    }
+
+    @Test
+    fun dynamicZoomAndFallbackGeometryCoverRoundaboutUTurnForkAndSpecialScenarios() {
+        assertEquals(1.35f, renderer.computePixelsPerMeter(50), 0.001f)
+        assertEquals(0.95f, renderer.computePixelsPerMeter(150), 0.001f)
+        assertEquals(0.62f, renderer.computePixelsPerMeter(400), 0.001f)
+
+        val roundabout = renderer.synthesizeFallbackGeometry(sampleSnapshot().copy(maneuver = ManeuverType.ROUNDABOUT_EXIT_2))
+        assertTrue(roundabout.majorRoadsMeters.isNotEmpty())
+        assertTrue(roundabout.routePolylineMeters.size > 6)
+
+        val uTurn = renderer.synthesizeFallbackGeometry(sampleSnapshot().copy(maneuver = ManeuverType.U_TURN_LEFT))
+        assertTrue(uTurn.routePolylineMeters.size > 6)
+
+        val fork = renderer.synthesizeFallbackGeometry(sampleSnapshot().copy(maneuver = ManeuverType.FORK_RIGHT))
+        assertTrue(fork.majorRoadsMeters.size >= 2)
+
+        val arrival = renderer.synthesizeFallbackGeometry(sampleSnapshot().copy(maneuver = ManeuverType.DESTINATION_ARRIVED))
+        assertNotNull(arrival.destinationPointMeters)
+
+        listOf(
+            sampleSnapshot().copy(scenario = WatchCardScenario.ARRIVAL, maneuver = ManeuverType.DESTINATION_ARRIVED),
+            sampleSnapshot().copy(scenario = WatchCardScenario.FREE_DRIVE_RADAR, wazeHazard = null),
+            sampleSnapshot().copy(scenario = WatchCardScenario.MANUAL_SPEEDO, wazeHazard = null),
+            sampleSnapshot().copy(scenario = WatchCardScenario.STANDARD_MANEUVER, distanceToTurnMeters = 0, primaryStreetName = "", wazeHazard = null)
+        ).forEach { snap ->
+            val rgba = renderer.renderSoftwarePreviewRgba(snap, isNightMode = true)
+            assertEquals(410 * 502, rgba.pixels.size)
+            assertEquals(0, (rgba.pixels[0] ushr 24) and 0xFF)
+            assertEquals(0xFF, (rgba.pixels[251 * 410 + 205] ushr 24) and 0xFF)
+        }
+    }
 }

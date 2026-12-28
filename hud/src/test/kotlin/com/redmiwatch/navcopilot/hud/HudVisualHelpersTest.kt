@@ -123,4 +123,22 @@ class HudVisualHelpersTest {
         assertEquals(com.redmiwatch.navcopilot.hud.cockpit.WatchCrownEdge.BOTTOM, d270.crownEdge)
         assertEquals(-270f, d270.counterRotatePreviewDegrees, 0.001f)
     }
+
+    @Test
+    fun turnApproachGraphemeAndGatekeeperHelpersWorkCleanly() {
+        assertEquals(0.05f, com.redmiwatch.navcopilot.hud.cockpit.computeTurnApproachProgress(null), 0.001f)
+        assertEquals(0.05f, com.redmiwatch.navcopilot.hud.cockpit.computeTurnApproachProgress(500), 0.001f)
+        assertEquals(0.50f, com.redmiwatch.navcopilot.hud.cockpit.computeTurnApproachProgress(250), 0.001f)
+        assertEquals(1.00f, com.redmiwatch.navcopilot.hud.cockpit.computeTurnApproachProgress(0), 0.001f)
+
+        assertEquals("⭐", com.redmiwatch.navcopilot.hud.cockpit.extractFirstGrapheme(""))
+        assertEquals("🏠", com.redmiwatch.navcopilot.hud.cockpit.extractFirstGrapheme("🏠 Nhà riêng"))
+        assertEquals("❤️", com.redmiwatch.navcopilot.hud.cockpit.extractFirstGrapheme("❤️abc"))
+
+        com.redmiwatch.navcopilot.core.model.GatekeeperState.entries.forEach { st ->
+            val label = com.redmiwatch.navcopilot.hud.cockpit.formatGatekeeperStatusVi(st)
+            assertTrue("Blank label for $st", label.isNotBlank())
+            assertTrue("Should not expose raw enum name $st", label != st.name)
+        }
+    }
 }

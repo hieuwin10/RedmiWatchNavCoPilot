@@ -115,34 +115,33 @@ object WatchMusicHudFormatter {
             return Triple(title, artist, "⏭️⏭️ Hỏi Gemini • ⏮️ Làm mới thẻ")
         }
 
-        val titleLine = snapshot.wazeHazard?.let { hz ->
-            "🚨 ${hz.titleVi} ${hz.distanceMeters}m$nonceChar"
-        } ?: run {
-            val arrow = when (snapshot.maneuver) {
-                ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.SLIGHT_LEFT -> "↰"
-                ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.SLIGHT_RIGHT -> "↱"
-                ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> "↗️"
-                ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> "↖️"
-                ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "↩️"
-                ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
-                ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
-                ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> "🔄"
-                ManeuverType.DESTINATION_ARRIVED -> "🏁"
-                ManeuverType.REROUTING -> "🔄"
-                ManeuverType.STRAIGHT, ManeuverType.UNKNOWN -> "⬆️"
-            }
-            val dist = if (snapshot.distanceToTurnMeters >= 1000) {
-                String.format(Locale.US, "%.1fkm", snapshot.distanceToTurnMeters / 1000f)
-            } else {
-                "${snapshot.distanceToTurnMeters}m"
-            }
-            "$arrow $dist ${snapshot.primaryStreetName.take(18)}$nonceChar"
+        val arrow = when (snapshot.maneuver) {
+            ManeuverType.TURN_LEFT, ManeuverType.SHARP_LEFT, ManeuverType.SLIGHT_LEFT -> "↰"
+            ManeuverType.TURN_RIGHT, ManeuverType.SHARP_RIGHT, ManeuverType.SLIGHT_RIGHT -> "↱"
+            ManeuverType.FORK_RIGHT, ManeuverType.RAMP_RIGHT, ManeuverType.MERGE_RIGHT -> "↗"
+            ManeuverType.FORK_LEFT, ManeuverType.RAMP_LEFT, ManeuverType.MERGE_LEFT -> "↖"
+            ManeuverType.U_TURN_LEFT, ManeuverType.U_TURN_RIGHT -> "↩"
+            ManeuverType.ROUNDABOUT_EXIT_1, ManeuverType.ROUNDABOUT_EXIT_2,
+            ManeuverType.ROUNDABOUT_EXIT_3, ManeuverType.ROUNDABOUT_EXIT_4,
+            ManeuverType.ROUNDABOUT_EXIT_5, ManeuverType.ROUNDABOUT_GENERIC -> "↻"
+            ManeuverType.DESTINATION_ARRIVED -> "⚑"
+            ManeuverType.REROUTING -> "↻"
+            ManeuverType.STRAIGHT, ManeuverType.UNKNOWN -> "↑"
         }
-
-        val artistLine = if (media?.isPlaying == true) {
-            "🎵 ${media.title.take(18)} • ${snapshot.currentSpeedKmh}km/h"
+        val dist = if (snapshot.distanceToTurnMeters >= 1000) {
+            String.format(Locale.US, "%.1fkm", snapshot.distanceToTurnMeters / 1000f)
         } else {
-            "${snapshot.currentSpeedKmh} km/h • ${snapshot.remainingMinutesLabel} (${snapshot.etaText})"
+            "${snapshot.distanceToTurnMeters}m"
+        }
+        val titleLine = snapshot.wazeHazard?.let { hz ->
+            "🚨 ${hz.titleVi} ${hz.distanceMeters}m • $arrow $dist$nonceChar"
+        } ?: "$arrow $dist ${snapshot.primaryStreetName.take(18)}$nonceChar"
+
+        val limitPart = snapshot.speedLimitKmh?.let { "/$it" }.orEmpty()
+        val artistLine = if (media?.isPlaying == true) {
+            "♪ ${media.title.take(18)} • ${snapshot.currentSpeedKmh}km/h"
+        } else {
+            "${snapshot.currentSpeedKmh}$limitPart km/h • ${snapshot.remainingMinutesLabel} (${snapshot.etaText})"
         }
         return Triple(titleLine, artistLine, "⏭️⏭️ Hỏi Gemini • ⏮️ Làm mới thẻ")
     }

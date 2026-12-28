@@ -51,6 +51,7 @@ import com.redmiwatch.navcopilot.watchrender.layer1.GlyphFallbackRegistry
 import com.redmiwatch.navcopilot.watchrender.layer1.MiFitnessNotificationDispatcher
 import com.redmiwatch.navcopilot.watchrender.layer1.TacticalUnicodeMapRenderer
 import com.redmiwatch.navcopilot.watchrender.layer1.WatchLineWrapCalculator
+import com.redmiwatch.navcopilot.watchrender.layer2.GeoPoint
 import com.redmiwatch.navcopilot.watchrender.layer2.GnaviWazeWatchRasterRenderer
 import com.redmiwatch.navcopilot.watchrender.transport.FutureVelaWearOsAdapter
 import com.redmiwatch.navcopilot.watchrender.transport.GadgetbridgeBleAdapter
@@ -76,6 +77,12 @@ class NavCoPilotApplication :
 
     @Volatile
     private var latestFontProfile: WatchFontProfile = WatchFontProfile()
+
+    @Volatile
+    var isNightModeActive: Boolean = true
+
+    @Volatile
+    var activeRouteGeoPoints: List<GeoPoint> = emptyList()
 
     val userSettingsDataStore: UserSettingsDataStore by lazy {
         UserSettingsDataStore(applicationContext)
@@ -167,7 +174,24 @@ class NavCoPilotApplication :
             dispatcher = watchNotificationDispatcher,
             colorModeProvider = { orchestrationBus.watchMapColorMode.value },
             watchRotationProvider = { orchestrationBus.watchDisplayRotation.value },
-            fontProfileProvider = { latestFontProfile }
+            fontProfileProvider = { latestFontProfile },
+            rasterRenderer = rasterRenderer,
+            transportRegistry = watchTransportRegistry,
+            isNightModeProvider = { isNightModeActive },
+            routeGeometryProvider = {
+                val gps = speedometerEngine.telemetry.value
+                val route = activeRouteGeoPoints
+                if (gps != null && gps.latitude != 0.0 && gps.longitude != 0.0 && route.size >= 2) {
+                    rasterRenderer.projectRouteToLocalMeters(
+                        vehicleLat = gps.latitude,
+                        vehicleLng = gps.longitude,
+                        bearingDegrees = gps.bearingDegrees,
+                        routePoints = route
+                    )
+                } else {
+                    null
+                }
+            }
         )
     }
 
