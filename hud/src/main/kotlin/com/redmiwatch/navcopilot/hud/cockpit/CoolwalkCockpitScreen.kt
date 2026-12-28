@@ -70,7 +70,9 @@ import com.redmiwatch.navcopilot.core.model.ConnectedWatchInfo
 import com.redmiwatch.navcopilot.core.model.ExternalMediaState
 import com.redmiwatch.navcopilot.core.model.GatekeeperState
 import com.redmiwatch.navcopilot.core.model.GeminiWatchCard
+import com.redmiwatch.navcopilot.core.model.GnaviIncidentReportType
 import com.redmiwatch.navcopilot.core.model.HazardAlert
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviIncidentReportDialog
 import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.MediaAction
 import com.redmiwatch.navcopilot.core.model.NavSourceMode
@@ -184,7 +186,10 @@ fun CoolwalkCockpitScreen(
     musicHudSubtitle: String? = null,
     isDemoPreviewEnabled: Boolean = false,
     onToggleDemoPreview: (Boolean) -> Unit = {},
-    onPushQuickWatchCard: () -> Unit = {}
+    onPushQuickWatchCard: () -> Unit = {},
+    watchKbBadgeText: String? = null,
+    onReportIncident: ((GnaviIncidentReportType) -> Unit)? = null,
+    onOpenWatchCustomize: (() -> Unit)? = null
 ) {
     val palette = LocalCoolwalkPalette.current
     val cameraController = remember { BearingLocked3DCameraController() }
@@ -194,6 +199,7 @@ fun CoolwalkCockpitScreen(
     var showSpeedLimitDialog by remember { mutableStateOf(false) }
     var showAddPlaceDialog by remember { mutableStateOf(false) }
     var showWatchFullscreen by remember { mutableStateOf(false) }
+    var showIncidentDialog by remember { mutableStateOf(false) }
     var isMapFullscreen by remember { mutableStateOf(false) }
     var phonePanelTab by remember { mutableStateOf(PhoneCompanionTab.WATCH_MAP) }
     var watchSurfaceTab by remember(watchMapColorMode) {
@@ -371,6 +377,7 @@ fun CoolwalkCockpitScreen(
                             onOpenLab = onOpenLab,
                             onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                             onRecenterCamera = { cameraController.recenter() },
+                            onOpenIncidentDialog = if (onReportIncident != null) ({ showIncidentDialog = true }) else null,
                             onLaunchSavedPlace = { place ->
                                 onLaunchGoogleMapsNav(place.rawQueryOrAddress, place.preferredMode)
                             },
@@ -503,6 +510,7 @@ fun CoolwalkCockpitScreen(
                             onOpenLab = onOpenLab,
                             onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                             onRecenterCamera = { cameraController.recenter() },
+                            onOpenIncidentDialog = if (onReportIncident != null) ({ showIncidentDialog = true }) else null,
                             onLaunchSavedPlace = { place ->
                                 onLaunchGoogleMapsNav(place.rawQueryOrAddress, place.preferredMode)
                             },
@@ -657,6 +665,7 @@ fun CoolwalkCockpitScreen(
                             onOpenLab = onOpenLab,
                             onOpenSpeedLimitDialog = { showSpeedLimitDialog = true },
                             onRecenterCamera = { cameraController.recenter() },
+                            onOpenIncidentDialog = if (onReportIncident != null) ({ showIncidentDialog = true }) else null,
                             onLaunchSavedPlace = { place ->
                                 onLaunchGoogleMapsNav(place.rawQueryOrAddress, place.preferredMode)
                             },
@@ -836,6 +845,16 @@ fun CoolwalkCockpitScreen(
             onSelectRotation = onSelectWatchRotation,
             onToggleTheme = onCycleThemeMode,
             onExportOrPushMap = onGenerateWatchRasterPreview
+        )
+    }
+
+    if (showIncidentDialog && onReportIncident != null) {
+        GnaviIncidentReportDialog(
+            onDismiss = { showIncidentDialog = false },
+            onReport = { incident ->
+                showIncidentDialog = false
+                onReportIncident(incident)
+            }
         )
     }
 
@@ -1046,7 +1065,8 @@ private fun PrimaryGnaviPane(
     onRecenterCamera: () -> Unit,
     onLaunchSavedPlace: (SavedPlaceUiItem) -> Unit,
     onDeleteRideTrack: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenIncidentDialog: (() -> Unit)? = null
 ) {
     val palette = LocalCoolwalkPalette.current
 
@@ -1150,26 +1170,48 @@ private fun PrimaryGnaviPane(
                     }
                 }
 
-                Box(
+                Column(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .offset(x = burnDxDp.dp, y = burnDyDp.dp)
-                        .padding(end = 10.dp)
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(palette.overlayCardBg)
-                        .border(
-                            width = 2.dp,
-                            color = if (isFollowingVehicle) palette.etaAccentGreen else palette.routePolyline,
-                            shape = CircleShape
-                        )
-                        .clickable(onClick = onRecenterCamera),
-                    contentAlignment = Alignment.Center
+                        .padding(end = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    HudRecenterIcon(
-                        tint = if (isFollowingVehicle) palette.etaAccentGreen else palette.routePolyline,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    if (onOpenIncidentDialog != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.wazeHazardBg)
+                                .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
+                                .clickable(onClick = onOpenIncidentDialog),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "🚨",
+                                fontSize = 20.sp
+                            )
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(palette.overlayCardBg)
+                            .border(
+                                width = 2.dp,
+                                color = if (isFollowingVehicle) palette.etaAccentGreen else palette.routePolyline,
+                                shape = CircleShape
+                            )
+                            .clickable(onClick = onRecenterCamera),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        HudRecenterIcon(
+                            tint = if (isFollowingVehicle) palette.etaAccentGreen else palette.routePolyline,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
 
                 Row(

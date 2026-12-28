@@ -85,9 +85,25 @@ import com.redmiwatch.navcopilot.map.engine.style.MapHazardPin
 import com.redmiwatch.navcopilot.voice.trigger.WatchMusicHudFormatter
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.redmiwatch.navcopilot.core.model.GnaviIncidentReportType
+import com.redmiwatch.navcopilot.core.model.HazardAlert
+import com.redmiwatch.navcopilot.core.model.NavSource
+import com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviBottomNavBar
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviBottomTab
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviHomeScreen
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviSettingsHubScreen
+import com.redmiwatch.navcopilot.hud.gnavi.GnaviWatchCustomizeScreen
+import com.redmiwatch.navcopilot.hud.gnavi.WatchKbTelemetryUi
+import com.redmiwatch.navcopilot.watchrender.layer2.CompactVectorRouteCodec
 import java.time.Instant
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -153,10 +169,15 @@ class MainActivity : ComponentActivity() {
         setContent {
             val scope = rememberCoroutineScope()
             var activeScreen by remember { mutableStateOf(ActiveScreen.HUD) }
+            var activeGnaviTab by remember { mutableStateOf(GnaviBottomTab.HOME) }
             var doctorStatusToast by remember { mutableStateOf<String?>(null) }
 
-            BackHandler(enabled = activeScreen != ActiveScreen.HUD) {
-                activeScreen = ActiveScreen.HUD
+            BackHandler(enabled = activeScreen != ActiveScreen.HUD || activeGnaviTab != GnaviBottomTab.HOME) {
+                if (activeScreen != ActiveScreen.HUD) {
+                    activeScreen = ActiveScreen.HUD
+                } else {
+                    activeGnaviTab = GnaviBottomTab.HOME
+                }
             }
 
             val permissionLauncher = rememberLauncherForActivityResult(
@@ -182,6 +203,13 @@ class MainActivity : ComponentActivity() {
             val activeTab by app.orchestrationBus.activeCockpitTab.collectAsState()
             val watchColorMode by app.orchestrationBus.watchMapColorMode.collectAsState()
             val watchDisplayRotation by app.orchestrationBus.watchDisplayRotation.collectAsState()
+            val watchCustomization by app.userSettingsDataStore.watchDisplayCustomization.collectAsState(
+                initial = WatchDisplayCustomization()
+            )
+            var watchKbTelemetry by remember { mutableStateOf(WatchKbTelemetryUi()) }
+            LaunchedEffect(watchCustomization) {
+                app.currentWatchCustomization = watchCustomization
+            }
             val externalMediaState by app.orchestrationBus.externalMediaState.collectAsState()
 
             val gatekeeperState by app.gatekeeper.state.collectAsState()
@@ -522,6 +550,7 @@ class MainActivity : ComponentActivity() {
                 val snap = buildWatchSnapshotForRaster()
                 val gpsSample = speedTelemetry
                 val routeForWatch = activeRoutePoints
+                val currentCust = watchCustomization
                 val result = withContext(Dispatchers.Default) {
                     val projected = if (gpsSample != null && gpsSample.latitude != 0.0 && gpsSample.longitude != 0.0 && routeForWatch.size >= 2) {
                         app.rasterRenderer.projectRouteToLocalMeters(
@@ -539,9 +568,9 @@ class MainActivity : ComponentActivity() {
                         snapshot = snap,
                         geometry = geom,
                         isNightMode = isNightAmoled,
-                        encodePng = exportBin
+                        encodePng = exportBin,
+                        customization = currentCust
                     )
-                    // Build upright preview copy WITHOUT recycling frame.bitmap (raw bitmap may also be displayed in Lab).
                     val rawBmp = frame.bitmap
                     val uprightBmp: Bitmap? = if (rawBmp != null) {
                         if (snap.watchDisplayRotation != WatchDisplayRotation.DEG_0) {
@@ -553,18 +582,28 @@ class MainActivity : ComponentActivity() {
                     } else {
                         null
                     }
-                    val binResult = if (exportBin) {
-                        val quantized = FloydSteinbergQuantizer.quantize240(frame.rawRgba)
-                        val binBytes = Gen2WatchfaceBinPackager.packExperimentalBin(quantized, frame.rotation.degrees)
-                        val hdr = Gen2WatchfaceBinPackager.parseAndVerifyHeader(binBytes)
-                        binBytes.size to (hdr != null)
-                    } else {
-                        0 to true
-                    }
-                    Triple(frame, uprightBmp, binResult)
+                    val compactBin = Gen2WatchfaceBinPackager.packCompactKbBin(
+                        rgba = frame.rawRgba,
+                        preset = currentCust.compressionPreset,
+                        rotationDegrees = frame.rotation.degrees
+                    )
+                    val vecSource = (if (routeForWatch.size >= 2) routeForWatch else demoRoute).map { GeoPoint(it.lat, it.lng) }
+                    val vecBytes = CompactVectorRouteCodec.encodeRouteToKb(vecSource)
+                    val kbUi = WatchKbTelemetryUi(
+                        presetLabel = currentCust.compressionPreset.labelVi,
+                        compressedKbText = compactBin.sizeKbFormatted,
+                        legacyV2KbText = "${compactBin.legacyV2Bytes / 1024} KB",
+                        rawRgbaKbText = "${compactBin.rawRgbaBytes / 1024} KB",
+                        savedPercent = compactBin.savedPercentVsV2,
+                        vectorRouteKbText = String.format(Locale.US, "%.1f KB", vecBytes.size / 1024f),
+                        crcOk = compactBin.crc32Ok,
+                        compressedBytes = compactBin.compressedBytes,
+                        legacyV2Bytes = compactBin.legacyV2Bytes
+                    )
+                    Triple(frame, uprightBmp, kbUi)
                 }
-                val (frame, uprightBmp, binPair) = result
-                val (binSize, crcOk) = binPair
+                val (frame, uprightBmp, kbUi) = result
+                watchKbTelemetry = kbUi
                 if (frame.bitmap != null) {
                     latestLayer2RawBitmap = frame.bitmap!!.asImageBitmap()
                 }
@@ -585,13 +624,33 @@ class MainActivity : ComponentActivity() {
                         val card = app.chromaticGnaviNotificationRenderer.render(snap, watchFontProfile)
                         pushedStockCard = app.watchNotificationDispatcher.dispatchToWatch(card, shouldVibrate = true, isSilentRestore = false)
                     }
-                    lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .bin3652=${binSize / 1024}KB | CRC=${if (crcOk) "OK" else "ERR"} | Saved=$exported"
+                    lastLayer2Summary = "${frame.width}×${frame.height} rot=${frame.rotation.degrees}° | PNG=${frame.compressedPngBytes.size / 1024}KB | .binV3=${kbUi.compressedKbText} (-${kbUi.savedPercent}%) | Vec=${kbUi.vectorRouteKbText} | CRC=${if (kbUi.crcOk) "OK" else "ERR"} | Saved=$exported"
                     watchMapFeedback = when {
-                        pushedStockCard -> "Đã xuất 410×502 PNG + .bin3652 & đồng bộ thẻ sang Mi Fitness"
-                        exported -> "Đã xuất Map ${frame.width}×${frame.height} (${frame.rotation.degrees}°) • PNG ${frame.compressedPngBytes.size / 1024}KB • .bin3652 ${if (crcOk) "CRC OK" else "ERR"}"
-                        else -> "Đã tạo xem trước Map ${frame.width}×${frame.height} (${frame.rotation.degrees}°)"
+                        pushedStockCard -> "Đã xuất 410×502 (${kbUi.compressedKbText}) & đồng bộ thẻ Mi Fitness"
+                        exported -> "Đã xuất Map ${frame.width}×${frame.height} • .bin v3 ${kbUi.compressedKbText} (-${kbUi.savedPercent}%)"
+                        else -> "Xem trước Map ${frame.width}×${frame.height} • ${kbUi.compressedKbText}"
                     }
                 }
+            }
+
+            val reportIncident: (GnaviIncidentReportType) -> Unit = { incident ->
+                val alert = HazardAlert(
+                    id = "user_report_${incident.name}_${System.currentTimeMillis()}",
+                    source = NavSource.BENCH_SIMULATOR,
+                    sourcePackage = packageName,
+                    type = incident.hazardType,
+                    distanceMeters = 180,
+                    streetOrContext = liveManeuver.streetName.ifBlank { "Đoạn đường phía trước" },
+                    rawText = "Báo sự cố người dùng: ${incident.labelVi}",
+                    speedLimitKmh = fusedUiState.effectiveLimitKmh.takeIf { it > 0 } ?: configuredSpeedLimitKmh,
+                    emoji = incident.emoji,
+                    shortTitleVi = incident.labelVi,
+                    isCritical = true
+                )
+                app.dualNavFusionEngine.onHazardAlert(alert, fromAidl = false)
+                watchMapFeedback = "Đã báo ${incident.emoji} ${incident.labelVi} lên bản đồ & đồng hồ"
+                routingStatusMessage = "Đã ghim cảnh báo: ${incident.emoji} ${incident.labelVi} (180m)"
+                scope.launch { renderLayer2Async(false) }
             }
 
             val pushCleanWatchTestCard: () -> Unit = {
@@ -648,6 +707,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(
                 watchColorMode,
                 watchDisplayRotation,
+                watchCustomization,
                 isNightAmoled,
                 isStandby,
                 isDemoPreviewEnabled,
@@ -702,10 +762,122 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val clockNowText = remember(speedTelemetry?.timestampEpochMs) {
+                java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date())
+            }
+            val effectiveLimitNow = fusedUiState.effectiveLimitKmh.takeIf { it > 0 } ?: configuredSpeedLimitKmh
+            val launchNavToQuery: (String, TravelMode) -> Unit = { rawQuery, mode ->
+                if (rawQuery.isBlank()) {
+                    routingStatusMessage = "Nhập địa chỉ, tọa độ hoặc link maps.app.goo.gl trước"
+                } else {
+                    destinationInput = rawQuery
+                    scope.launch {
+                        val res = app.zeroApiRoutingEngine.startZeroApiNavigation(
+                            rawDestinationInput = rawQuery,
+                            mode = mode,
+                            autoReturnToHudWithPip = autoPipCoexistence,
+                            targetCoordinatesTracker = { lat, lng ->
+                                app.speedometerEngine.setTargetDestination(lat, lng)
+                            }
+                        )
+                        routingStatusMessage = res.fold(
+                            onSuccess = { uri -> "Đã mở Google Maps: $uri" },
+                            onFailure = { err -> "Lỗi mở Maps: ${err.message}" }
+                        )
+                    }
+                    activeGnaviTab = GnaviBottomTab.NAVIGATE
+                }
+            }
+
             GnaviCoolwalkTheme(darkTheme = isNightAmoled) {
                 when (activeScreen) {
                     ActiveScreen.HUD -> {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                when (activeGnaviTab) {
+                                    GnaviBottomTab.HOME -> {
+                                        GnaviHomeScreen(
+                                            isNightAmoled = isNightAmoled,
+                                            isWatchConnected = isWatchConnected,
+                                            watchKbTelemetry = watchKbTelemetry,
+                                            watchCustomization = watchCustomization,
+                                            watchDisplayRotation = watchDisplayRotation,
+                                            watchMapColorMode = watchColorMode,
+                                            speedTelemetry = speedTelemetry,
+                                            effectiveLimitKmh = effectiveLimitNow,
+                                            activeManeuver = liveManeuver,
+                                            tripSummary = fusedUiState.tripSummary ?: defaultTripSummary,
+                                            hazardBannerText = liveHazardBannerText,
+                                            renderedWatchCard = latestRenderedCard ?: lastDispatchedCard,
+                                            layer2PreviewBitmap = latestLayer2UprightBitmap,
+                                            layer2PreviewPngBytes = latestLayer2PngBytes,
+                                            routePoints = activeRoutePoints,
+                                            hazardPins = activeHazardPins,
+                                            savedPlaces = savedPlaces,
+                                            destinationInput = destinationInput,
+                                            preferredTravelMode = preferredTravelMode,
+                                            clockText = clockNowText,
+                                            isStandby = isStandby,
+                                            wazeApiConnectedLabel = if (wazeApiStatus.availablePackages.isNotEmpty()) {
+                                                "Sẵn sàng (${wazeApiStatus.availablePackages.size} gói)"
+                                            } else {
+                                                "Chế độ thụ động"
+                                            },
+                                            routingStatusMessage = routingStatusMessage,
+                                            onDestinationInputChanged = { destinationInput = it },
+                                            onSelectTravelMode = { mode ->
+                                                scope.launch { app.userSettingsDataStore.setPreferredTravelMode(mode) }
+                                            },
+                                            onStartSearchNavigation = launchNavToQuery,
+                                            onLaunchQuickPoi = { poi ->
+                                                launchNavToQuery(poi.searchQueryVi, preferredTravelMode)
+                                            },
+                                            onAddSavedPlace = { title, emoji, address, mode ->
+                                                scope.launch {
+                                                    app.database.savedPlaceDao().upsert(
+                                                        SavedPlaceEntity(
+                                                            title = title,
+                                                            iconEmoji = emoji,
+                                                            rawQueryOrAddress = address,
+                                                            latitude = null,
+                                                            longitude = null,
+                                                            preferredMode = mode
+                                                        )
+                                                    )
+                                                    routingStatusMessage = "Đã lưu địa điểm: $emoji $title"
+                                                }
+                                            },
+                                            onDeleteSavedPlace = { id ->
+                                                scope.launch { app.database.savedPlaceDao().deleteById(id) }
+                                            },
+                                            onOpenNavigateHud = { activeGnaviTab = GnaviBottomTab.NAVIGATE },
+                                            onOpenWatchCustomize = { activeGnaviTab = GnaviBottomTab.WATCH },
+                                            onLaunchWazeHandoff = { query ->
+                                                scope.launch {
+                                                    val res = app.zeroApiRoutingEngine.handoffToWazeOrMod(query)
+                                                    routingStatusMessage = res.fold(
+                                                        onSuccess = { uri -> "Đã chuyển sang Waze: $uri" },
+                                                        onFailure = { err -> "Chưa cài Waze: ${err.message}" }
+                                                    )
+                                                }
+                                            },
+                                            onTriggerWristVoice = {
+                                                app.orchestrationBus.dispatch(OrchestratorCommand.TriggerWristGemini("GNAVI_HOME_MIC"))
+                                            },
+                                            onToggleDemoPreview = {
+                                                isDemoPreviewEnabled = !isDemoPreviewEnabled
+                                            },
+                                            onGenerateWatchPreview = {
+                                                scope.launch { renderLayer2Async(true) }
+                                            }
+                                        )
+                                    }
+
+                                    GnaviBottomTab.NAVIGATE -> {
                         CoolwalkCockpitScreen(
+                            watchKbBadgeText = watchKbTelemetry.compressedKbText,
+                            onReportIncident = reportIncident,
+                            onOpenWatchCustomize = { activeGnaviTab = GnaviBottomTab.WATCH },
                             activeTab = activeTab,
                             themeMode = themeMode,
                             isNightAmoled = isNightAmoled,
@@ -919,6 +1091,108 @@ class MainActivity : ComponentActivity() {
                                 app.orchestrationBus.dispatch(OrchestratorCommand.MediaTransport(action))
                             }
                         )
+                                    }
+
+                                    GnaviBottomTab.WATCH -> {
+                                        GnaviWatchCustomizeScreen(
+                                            isWatchConnected = isWatchConnected,
+                                            connectedWatch = connectedWatch,
+                                            watchCustomization = watchCustomization,
+                                            watchKbTelemetry = watchKbTelemetry,
+                                            watchDisplayRotation = watchDisplayRotation,
+                                            watchMapColorMode = watchColorMode,
+                                            isNightAmoled = isNightAmoled,
+                                            isStandby = isStandby,
+                                            clockText = clockNowText,
+                                            activeManeuver = liveManeuver,
+                                            effectiveLimitKmh = effectiveLimitNow,
+                                            speedKmh = speedTelemetry?.speedKmh ?: 0,
+                                            hazardBannerText = liveHazardBannerText,
+                                            tripSummary = fusedUiState.tripSummary ?: defaultTripSummary,
+                                            renderedWatchCard = latestRenderedCard ?: lastDispatchedCard,
+                                            layer2PreviewBitmap = latestLayer2UprightBitmap,
+                                            layer2PreviewPngBytes = latestLayer2PngBytes,
+                                            musicHudTitle = musicHudTitle,
+                                            musicHudSubtitle = musicHudSubtitle,
+                                            activeTransportLabel = activeTransportKind.labelVi,
+                                            feedbackMessage = watchMapFeedback,
+                                            onUpdateCustomization = { updated ->
+                                                scope.launch { app.userSettingsDataStore.setWatchDisplayCustomization(updated) }
+                                            },
+                                            onSelectWatchRotation = setWatchRotation,
+                                            onToggleTheme = {
+                                                val next = themeMode.nextCycle()
+                                                scope.launch { app.userSettingsDataStore.setHudThemePreference(next.name) }
+                                            },
+                                            onTestConnection = {
+                                                pushCleanWatchTestCard()
+                                                scope.launch { renderLayer2Async(true) }
+                                            },
+                                            onRefreshBluetooth = { app.gatekeeper.refreshBluetoothState() },
+                                            onExportCompactBin = { scope.launch { renderLayer2Async(true) } },
+                                            onOpenDoctor = {
+                                                doctorRefreshTick.intValue++
+                                                app.wazeModDataApiClient.refreshAvailability()
+                                                activeScreen = ActiveScreen.DOCTOR
+                                            }
+                                        )
+                                    }
+
+                                    GnaviBottomTab.SETTINGS -> {
+                                        GnaviSettingsHubScreen(
+                                            themeMode = themeMode,
+                                            orientationState = orientationState,
+                                            configuredSpeedLimitKmh = effectiveLimitNow,
+                                            doctorScoreBadge = "${doctorReport.passedCount}/${doctorReport.totalApplicableCount}",
+                                            doctorBlockedCount = doctorBlockedCount,
+                                            watchKbSummaryText = "${watchKbTelemetry.compressedKbText} (-${watchKbTelemetry.savedPercent}%)",
+                                            rideTracks = rideTrackUiItems,
+                                            onCycleThemeMode = {
+                                                val next = themeMode.nextCycle()
+                                                scope.launch { app.userSettingsDataStore.setHudThemePreference(next.name) }
+                                            },
+                                            onSelectOrientationMode = { mode ->
+                                                scope.launch { app.orientationController.setMode(mode, this@MainActivity) }
+                                            },
+                                            onToggleForceSensor = { enabled ->
+                                                scope.launch {
+                                                    app.orientationController.setForceSensorWhenHudActive(
+                                                        enabled = enabled,
+                                                        applier = ActivityOrientationApplier(this@MainActivity)
+                                                    )
+                                                }
+                                            },
+                                            onSetAutoLockSpeed = { speed ->
+                                                scope.launch {
+                                                    app.orientationController.setAutoLockAboveSpeedKmh(
+                                                        speedKmh = speed,
+                                                        applier = ActivityOrientationApplier(this@MainActivity)
+                                                    )
+                                                }
+                                            },
+                                            onSetSpeedLimitPreset = { limit ->
+                                                scope.launch { app.userSettingsDataStore.setConfiguredSpeedLimitKmh(limit) }
+                                            },
+                                            onOpenDoctor = {
+                                                doctorRefreshTick.intValue++
+                                                app.wazeModDataApiClient.refreshAvailability()
+                                                activeScreen = ActiveScreen.DOCTOR
+                                            },
+                                            onOpenLab = { activeScreen = ActiveScreen.LAB },
+                                            onOpenWatchCustomize = { activeGnaviTab = GnaviBottomTab.WATCH },
+                                            onDeleteRideTrack = { trackId ->
+                                                scope.launch { app.database.rideTrackDao().deleteById(trackId) }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            GnaviBottomNavBar(
+                                activeTab = activeGnaviTab,
+                                doctorBlockedCount = doctorBlockedCount,
+                                onSelectTab = { activeGnaviTab = it }
+                            )
+                        }
                     }
 
                     ActiveScreen.DOCTOR -> {

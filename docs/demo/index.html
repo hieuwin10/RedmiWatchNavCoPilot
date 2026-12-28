@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RedmiWatchNavCoPilot — Full UI Interactive Web Demo</title>
+  <title>G Navigation × Redmi Watch 5 Lite (410×502) — Full UI Demo</title>
   <style>
+
     :root {
       --bg-light: #eef2f6;
       --bg-dark: #090d16;
@@ -322,22 +323,45 @@
     @media (min-width: 1280px) {
       .xl\:grid-cols-\[360px_1fr\] { grid-template-columns: 360px 1fr; }
     }
-  </style>
-  <style>
-    /* Modern Web Guidance: component-specific color schemes & dialog top-layer rules */
-    dialog:modal {
-      overscroll-behavior: contain;
+
+    /* Extra utilities for G Navigation × RW5L demo */
+    .inline-block { display: inline-block; }
+    .items-baseline { align-items: baseline; }
+    .inset-x-2\.5 { left: 0.625rem; right: 0.625rem; }
+    .top-1 { top: 0.25rem; }
+    .top-2\.5 { top: 0.625rem; }
+    .bottom-24 { bottom: 6rem; }
+    .p-0\.5 { padding: 0.125rem; }
+    .pb-0\.5 { padding-bottom: 0.125rem; }
+    .w-5 { width: 1.25rem; }
+    .h-5 { height: 1.25rem; }
+    .h-\[200px\] { height: 200px; }
+    .max-h-32 { max-height: 8rem; }
+    .max-w-\[1480px\] { max-width: 1480px; }
+    .min-h-\[260px\] { min-height: 260px; }
+    .min-h-\[320px\] { min-height: 320px; }
+    .min-h-\[700px\] { min-height: 700px; }
+    .w-\[min\(92vw\,390px\)\] { width: min(92vw, 390px); }
+    .bg-black\/25 { background-color: rgba(0, 0, 0, 0.25); }
+    .bg-red-600\/95 { background-color: rgba(220, 38, 38, 0.95); }
+    .bg-slate-500\/20 { background-color: rgba(100, 116, 139, 0.2); }
+    .border-white\/80 { border-color: rgba(255, 255, 255, 0.8); }
+    .opacity-90 { opacity: 0.9; }
+    .hover\:opacity-90:hover { opacity: 0.9; }
+    .hover\:text-red-500:hover { color: #ef4444; }
+    @media (min-width: 1280px) {
+      .xl\:grid-cols-\[368px_1fr\] { grid-template-columns: 368px 1fr; }
     }
+
+    dialog:modal { overscroll-behavior: contain; }
     dialog::backdrop {
       overflow: hidden;
       overscroll-behavior: contain;
-      background: rgba(2, 6, 23, 0.70);
+      background: rgba(2, 6, 23, 0.72);
       backdrop-filter: blur(5px);
     }
-    dialog[open] {
-      display: flex;
-      flex-direction: column;
-    }
+    dialog[open] { display: flex; flex-direction: column; }
+
     .sim-surface-night {
       color-scheme: only dark;
       background: #000000;
@@ -349,10 +373,6 @@
       --app-border: rgba(148, 163, 184, 0.22);
       --app-fg: #f8fafc;
       --app-muted: #94a3b8;
-      --app-maneuver-bg: #0e6245;
-      --app-maneuver-fg: #ffffff;
-      --app-maneuver-sub: #d1fae5;
-      --app-pill-bg: rgba(0, 0, 0, 0.28);
       --app-accent: #22d3ee;
       --app-accent-soft: rgba(34, 211, 238, 0.16);
       --app-chip-on-bg: #22d3ee;
@@ -369,10 +389,6 @@
       --app-border: rgba(15, 23, 42, 0.13);
       --app-fg: #0f172a;
       --app-muted: #475569;
-      --app-maneuver-bg: #0e6245;
-      --app-maneuver-fg: #ffffff;
-      --app-maneuver-sub: #dcfce7;
-      --app-pill-bg: rgba(0, 0, 0, 0.22);
       --app-accent: #0284c7;
       --app-accent-soft: rgba(2, 132, 199, 0.14);
       --app-chip-on-bg: #0f172a;
@@ -383,53 +399,39 @@
       box-shadow: 0 22px 44px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.28);
       border: 1px solid rgba(255, 255, 255, 0.16);
     }
-    .device-frame-shell {
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
-    }
-    .app-container {
-      container-type: inline-size;
-    }
-    .sim-title {
-      font-size: clamp(1rem, 0.92rem + 0.5vw, 1.35rem);
-    }
-    .sim-h2 {
-      font-size: clamp(0.875rem, 0.84rem + 0.25vw, 1.05rem);
-    }
-    .speed-big {
-      font-size: clamp(1.5rem, 1.25rem + 1.2vw, 2.5rem);
-    }
-    @keyframes pulseBorder {
-      0%, 100% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.95), 0 0 24px rgba(239, 68, 68, 0.45); }
-      50% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.25), 0 0 8px rgba(239, 68, 68, 0.15); }
-    }
-    .overspeed-pulse {
-      animation: pulseBorder 0.9s ease-in-out infinite;
-    }
-    @keyframes wavePulse {
-      0%, 100% { transform: scaleY(0.35); }
-      50% { transform: scaleY(1); }
-    }
+    .device-frame-shell { box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34); }
+    .sim-title { font-size: clamp(1rem, 0.92rem + 0.5vw, 1.35rem); }
+    .sim-h2 { font-size: clamp(0.875rem, 0.84rem + 0.25vw, 1.05rem); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes pulseBorder {
+      0%, 100% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.95), 0 0 24px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.22), 0 0 8px rgba(239, 68, 68, 0.15); }
+    }
+    .overspeed-pulse { animation: pulseBorder 0.9s ease-in-out infinite; }
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-[100dvh]">
-  <div class="max-w-[1460px] mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-4">
+  <div class="max-w-[1480px] mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-4">
 
-    <!-- Top Simulator Header & Control Bar -->
+    <!-- Top Simulator Control Header -->
     <header class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3 sm:p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-              RedmiWatchNavCoPilot
+              G Navigation × RW5L
             </span>
-            <h1 class="sim-title font-bold tracking-tight">Demo Giao Diện Đầy Đủ</h1>
+            <h1 class="sim-title font-bold tracking-tight">Full Giao Diện G Navigation • Redmi Watch 5 Lite</h1>
           </div>
           <p class="text-xs text-[var(--muted-foreground)] mt-1">
-            Trọng tâm #1: Bản đồ màu <span class="font-semibold text-[var(--foreground)]">410×502 / 502×410</span> trên Redmi Watch 5 Lite • kèm Coolwalk HUD, Thẻ HyperOS, Màn Nhạc, Permission Doctor &amp; USB Lab
+            Cấu hình độc quyền <span class="font-semibold text-[var(--foreground)]">Redmi Watch 5 Lite (410×502 / 502×410 • SiFli SF32LB523 • 5-GNSS)</span> + nén khung bản đồ <span class="font-semibold text-[var(--foreground)]">.bin v3 theo KB</span> &amp; tuyến vector <span class="font-semibold text-[var(--foreground)]">~1.8 KB</span>
           </p>
         </div>
 
@@ -437,8 +439,11 @@
           <button id="btnToggleRide" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer whitespace-nowrap">
             ▶ Chạy mô phỏng
           </button>
+          <button id="btnOpenIncidentTop" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-600 text-white hover:opacity-90 transition cursor-pointer whitespace-nowrap">
+            🚨 Báo sự cố
+          </button>
           <button id="btnTriggerGeminiTop" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition cursor-pointer whitespace-nowrap">
-            🎙️ Gemini cổ tay
+            🎙️ Gemini
           </button>
           <button id="btnControlsToggle" type="button" class="sm:hidden px-3 py-1.5 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] cursor-pointer whitespace-nowrap" aria-expanded="false">
             ⚙ Điều khiển
@@ -446,91 +451,66 @@
         </div>
       </div>
 
-      <!-- Collapsible Controls on <640px -->
-      <div id="simControlsPanel" class="hidden sm:block pt-2 border-t border-[var(--border)] space-y-2.5">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <!-- Form Factor -->
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Khung máy:</span>
-            <div class="flex gap-1 overflow-x-auto no-scrollbar" role="group" aria-label="Form Factor">
-              <button type="button" data-form="portrait" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Phone Dọc</button>
-              <button type="button" data-form="landscape" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Phone Ngang</button>
-              <button type="button" data-form="tablet" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Tablet Coolwalk</button>
-            </div>
-          </div>
-
-          <!-- App Screen -->
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Màn app:</span>
-            <div class="flex gap-1 overflow-x-auto no-scrollbar" role="group" aria-label="App Screen">
-              <button type="button" data-screen="cockpit" class="seg-screen px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Cockpit HUD</button>
-              <button type="button" data-screen="doctor" class="seg-screen px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Permission Doctor</button>
-              <button type="button" data-screen="lab" class="seg-screen px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">USB Bench Lab</button>
-            </div>
-          </div>
-
-          <!-- Theme -->
+      <div id="simControlsPanel" class="hidden sm:block pt-2 border-t border-[var(--border)] space-y-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div class="flex items-center gap-1.5">
-            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Giao diện app:</span>
+            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Khung máy:</span>
+            <button type="button" data-form="portrait" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Phone Dọc</button>
+            <button type="button" data-form="landscape" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Phone Ngang</button>
+            <button type="button" data-form="tablet" class="seg-form px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Tablet</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Nền app:</span>
             <button type="button" data-theme="night" class="seg-theme px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">AMOLED Night</button>
             <button type="button" data-theme="day" class="seg-theme px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Warm Day</button>
           </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Xoay đồng hồ:</span>
+            <button type="button" data-rot="0" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">0°</button>
+            <button type="button" data-rot="90" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">90°</button>
+            <button type="button" data-rot="180" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">180°</button>
+            <button type="button" data-rot="270" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">270°</button>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <!-- 6 Scenarios -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div class="flex items-center gap-1.5 min-w-0 flex-1">
             <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Kịch bản:</span>
-            <div class="flex gap-1 overflow-x-auto no-scrollbar py-0.5" role="group" aria-label="Ride Scenarios">
+            <div class="flex gap-1 overflow-x-auto no-scrollbar py-0.5">
               <button type="button" data-scenario="standby" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Sẵn sàng</button>
               <button type="button" data-scenario="right_cam" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Rẽ phải + Cam 50</button>
               <button type="button" data-scenario="roundabout" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Vòng xuyến (2)</button>
-              <button type="button" data-scenario="overspeed" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Quá tốc độ 68/50</button>
+              <button type="button" data-scenario="overspeed" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Quá tốc 68/50</button>
               <button type="button" data-scenario="freedrive" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Radar tự do</button>
               <button type="button" data-scenario="arrival" class="seg-scenario px-2.5 py-1 rounded-lg font-medium border border-[var(--border)] cursor-pointer whitespace-nowrap">Đã đến đích</button>
             </div>
           </div>
-
-          <!-- Watch 4-Way Rotation -->
-          <div class="flex items-center gap-1.5">
-            <span class="text-[var(--muted-foreground)] font-medium whitespace-nowrap">Xoay đồng hồ:</span>
-            <div class="flex gap-1" role="group" aria-label="Watch Rotation">
-              <button type="button" data-rot="0" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">0°</button>
-              <button type="button" data-rot="90" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">90°</button>
-              <button type="button" data-rot="180" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">180°</button>
-              <button type="button" data-rot="270" class="seg-rot px-2 py-1 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">270°</button>
-            </div>
-          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
           <label class="flex items-center gap-2 min-w-[200px] flex-1">
             <span class="text-[var(--muted-foreground)] whitespace-nowrap">Tốc độ</span>
             <input id="speedSlider" type="range" min="0" max="110" value="38" class="accent-[var(--primary)] flex-1 min-w-[90px]" />
             <span id="speedReadout" class="font-mono font-semibold tabular-nums w-16 text-right">38 km/h</span>
           </label>
           <label class="flex items-center gap-2 min-w-[220px] flex-1">
-            <span class="text-[var(--muted-foreground)] whitespace-nowrap">Tới khúc rẽ</span>
+            <span class="text-[var(--muted-foreground)] whitespace-nowrap">Tới ngã rẽ</span>
             <input id="distSlider" type="range" min="0" max="600" value="180" class="accent-[var(--primary)] flex-1 min-w-[90px]" />
             <span id="distReadout" class="font-mono font-semibold tabular-nums w-24 text-right">180 m • 0.95x</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer whitespace-nowrap">
-            <input id="chkQuant240" type="checkbox" class="accent-[var(--primary)]" />
-            <span>Xem màu nén 240 (.bin 3652)</span>
           </label>
         </div>
       </div>
     </header>
 
-    <!-- Main Interactive Stage: Watch Hero Column + Phone/Tablet App Stage -->
-    <main class="grid grid-cols-1 xl:grid-cols-[360px_1fr] gap-4 items-start">
+    <!-- Main Stage: Hero Redmi Watch 5 Lite Twin + Interactive Phone/Tablet G Navigation App -->
+    <main class="grid grid-cols-1 xl:grid-cols-[368px_1fr] gap-4 items-start">
 
-      <!-- HERO WATCH STAGE (ALWAYS #1 CENTERPIECE) -->
+      <!-- HERO WATCH STAGE -->
       <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-4 flex flex-col items-center gap-3">
         <div class="w-full flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h2 class="sim-h2 font-bold">Redmi Watch 5 Lite</h2>
-            <p id="watchMetaLabel" class="text-xs text-[var(--muted-foreground)] truncate">1.96" AMOLED • 410×502 • 0° (Núm phải)</p>
+            <p id="watchMetaLabel" class="text-xs text-[var(--muted-foreground)] truncate">410×502 • 0° (Núm phải) • Xanh Gnavi</p>
           </div>
           <button id="btnOpenWatchFullscreen" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer whitespace-nowrap">
             ⤢ Phóng to
@@ -539,26 +519,24 @@
 
         <!-- 3 Watch Surface Tabs -->
         <div class="w-full grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs">
-          <button type="button" data-watchtab="map" class="seg-wtab py-1.5 rounded-lg font-semibold cursor-pointer">Map 410×502</button>
+          <button type="button" data-watchtab="map" class="seg-wtab py-1.5 rounded-lg font-semibold cursor-pointer">Map / Gnavi</button>
           <button type="button" data-watchtab="card" class="seg-wtab py-1.5 rounded-lg font-semibold cursor-pointer">Thẻ HyperOS</button>
           <button type="button" data-watchtab="music" class="seg-wtab py-1.5 rounded-lg font-semibold cursor-pointer">Màn Nhạc</button>
         </div>
 
-        <!-- Metallic Watch Bezel Frame -->
-        <div id="watchStageBox" class="w-full flex items-center justify-center py-2 min-h-[340px]">
-          <div id="watchBezelOuter" class="relative inline-flex items-center justify-center">
-            <!-- Dynamic Side Crown -->
+        <!-- Realistic Metallic Bezel -->
+        <div class="w-full flex items-center justify-center py-2 min-h-[320px]">
+          <div class="relative inline-flex items-center justify-center">
             <div id="watchCrown" class="absolute bg-slate-400/90 rounded-sm shadow transition-all"></div>
-            <div id="watchBezel" class="watch-bezel-shell rounded-[36px] p-2.5 transition-all">
+            <div class="watch-bezel-shell rounded-[36px] p-2.5">
               <div id="watchScreenViewport" class="bg-black rounded-[28px] overflow-hidden relative flex items-center justify-center">
-                <!-- TAB 1: Hero Full-Color Watch Map Canvas -->
                 <canvas id="watchHeroCanvas" width="410" height="502" class="block w-full h-full"></canvas>
 
-                <!-- TAB 2: Honest 0° WYSIWYG HyperOS Notification Card -->
+                <!-- Honest 0° WYSIWYG HyperOS Card -->
                 <div id="watchCardView" class="hidden w-full h-full bg-black text-slate-100 p-3.5 flex flex-col justify-between" style="color-scheme: only dark;">
                   <div class="space-y-2">
                     <div class="flex items-center justify-between text-xs text-slate-400">
-                      <span class="font-semibold text-cyan-300">NavCoPilot • 0°</span>
+                      <span class="font-semibold text-cyan-300">G Navigation • 0°</span>
                       <span>Mi Fitness</span>
                     </div>
                     <div class="rounded-2xl bg-[#181b21] border border-white/10 p-3 space-y-1.5">
@@ -567,11 +545,11 @@
                     </div>
                   </div>
                   <div class="text-xs text-slate-400 text-center bg-white/5 rounded-xl py-1.5 px-2">
-                    Thông báo gốc luôn dọc 0° • Không màu lưới vuông
+                    Thông báo gốc luôn dọc 0° • Không lưới ô vuông
                   </div>
                 </div>
 
-                <!-- TAB 3: Authentic 0° AVRCP Music Screen HUD -->
+                <!-- Authentic 0° AVRCP Music Screen HUD -->
                 <div id="watchMusicView" class="hidden w-full h-full bg-black text-white p-3.5 flex flex-col justify-between" style="color-scheme: only dark;">
                   <div class="text-center space-y-1 pt-2">
                     <div class="text-xs text-emerald-400 font-semibold">AVRCP Music HUD • 0°</div>
@@ -579,13 +557,13 @@
                     <div id="watchMusicSubtitle" class="text-xs text-slate-300">38/50 km/h • Spotify</div>
                   </div>
                   <div class="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
-                    <div id="watchMusicProgress" class="h-full bg-cyan-400 rounded-full" style="width: 58%"></div>
+                    <div class="h-full bg-cyan-400 rounded-full" style="width: 62%"></div>
                   </div>
                   <div class="space-y-2">
                     <div class="flex items-center justify-around">
                       <button id="btnWatchPrev" type="button" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer" title="Làm mới thẻ">⏮</button>
-                      <button id="btnWatchPlay" type="button" class="w-12 h-12 rounded-full bg-cyan-400 text-slate-950 font-bold flex items-center justify-center text-base cursor-pointer" title="Phát / Tạm dừng">⏸</button>
-                      <button id="btnWatchNext" type="button" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer" title="Double-tap gọi Gemini">⏭</button>
+                      <button id="btnWatchPlay" type="button" class="w-12 h-12 rounded-full bg-cyan-400 text-slate-950 font-bold flex items-center justify-center text-base cursor-pointer">⏸</button>
+                      <button id="btnWatchNext" type="button" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm cursor-pointer">⏭</button>
                     </div>
                     <button id="btnWatchDoubleNext" type="button" class="w-full py-1.5 rounded-xl bg-indigo-600/85 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
                       ⏭⏭ Double-tap gọi Wrist Gemini
@@ -597,28 +575,40 @@
           </div>
         </div>
 
-        <!-- Watch Actions & Feedback -->
-        <div class="w-full space-y-2">
-          <div class="grid grid-cols-2 gap-2">
-            <button id="btnPushMap" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
-              Gửi Map 410×502
-            </button>
-            <button id="btnPushCard" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
-              Bắn thẻ HyperOS
-            </button>
+        <!-- Live KB Compression Readout Strip -->
+        <div class="w-full rounded-xl p-2.5 bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold">Nén .bin v3 (RW5L • 3652)</span>
+            <span id="heroKbPill" class="font-mono font-bold text-emerald-500 tabular-nums">~22.4 KB (-89%)</span>
           </div>
-          <div id="watchFeedbackToast" class="min-h-[30px] rounded-xl px-3 py-1.5 text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] flex items-center justify-between gap-2">
-            <span id="watchFeedbackText">Sẵn sàng • Nhấn xoay hoặc chọn kịch bản để xem trực tiếp</span>
-            <span id="watchZoomBadge" class="font-mono font-semibold text-[var(--foreground)] whitespace-nowrap">0.95x</span>
+          <div class="h-2 rounded-full bg-slate-500/20 overflow-hidden">
+            <div id="heroKbBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width: 11%"></div>
           </div>
+          <div class="flex items-center justify-between text-[var(--muted-foreground)] tabular-nums">
+            <span id="heroKbDetail">RGBA 804 KB → v2 206 KB</span>
+            <span>Tuyến vector: <strong class="text-[var(--foreground)]">1.8 KB</strong></span>
+          </div>
+        </div>
+
+        <div class="w-full grid grid-cols-2 gap-2 text-xs">
+          <button id="btnPushMap" type="button" class="py-2 px-3 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer">
+            Gửi Map KB
+          </button>
+          <button id="btnPushCard" type="button" class="py-2 px-3 rounded-xl font-semibold border border-[var(--border)] bg-[var(--background)] hover:opacity-90 cursor-pointer">
+            Bắn thẻ HyperOS
+          </button>
+        </div>
+        <div id="watchFeedbackToast" class="w-full min-h-[30px] rounded-xl px-3 py-1.5 text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] flex items-center justify-between gap-2">
+          <span id="watchFeedbackText">Sẵn sàng • Đang nén theo KB cho Redmi Watch 5 Lite</span>
+          <span id="watchZoomBadge" class="font-mono font-semibold text-[var(--foreground)] whitespace-nowrap">0.95x</span>
         </div>
       </section>
 
-      <!-- PHONE / TABLET APP STAGE -->
+      <!-- INTERACTIVE PHONE / TABLET G NAVIGATION APP -->
       <section class="rounded-2xl bg-[var(--card)] border border-[var(--border)] p-3 sm:p-4 min-w-0">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div class="min-w-0">
-            <h2 class="sim-h2 font-bold" id="deviceStageLabel">Android App • Phone Portrait (Coolwalk HUD)</h2>
+            <h2 class="sim-h2 font-bold" id="deviceStageLabel">G Navigation App • Phone Portrait • Khám phá</h2>
             <p class="text-xs text-[var(--muted-foreground)]">Không Accessibility • Không Overlay • Zero traffic TTS • Manual DI</p>
           </div>
           <div class="flex items-center gap-1.5 text-xs">
@@ -631,36 +621,42 @@
           </div>
         </div>
 
-        <!-- Centered Simulated Device Frame -->
         <div class="flex justify-center w-full overflow-x-auto pb-1">
-          <div id="deviceShell" class="app-container device-frame-shell rounded-[30px] border-[6px] border-slate-700/80 overflow-hidden relative transition-all sim-surface-night w-full max-w-[430px] min-h-[680px]">
-            <!-- Pulsing Overspeed Border Overlay -->
+          <div id="deviceShell" class="device-frame-shell rounded-[30px] border-[6px] border-slate-700/80 overflow-hidden relative transition-all sim-surface-night w-full max-w-[430px] min-h-[700px] flex flex-col">
             <div id="overspeedOverlay" class="pointer-events-none hidden absolute inset-0 rounded-[24px] z-40 overspeed-pulse"></div>
 
-            <!-- Dynamic App Content Container -->
-            <div id="appRoot" class="w-full h-full flex flex-col relative" style="background: var(--app-bg); color: var(--app-fg);"></div>
+            <!-- Dynamic Screen Host -->
+            <div id="appRoot" class="w-full flex-1 flex flex-col min-h-0" style="background: var(--app-bg); color: var(--app-fg);"></div>
 
-            <!-- Wrist Gemini Waveform Overlay (Slides up inside app frame) -->
-            <div id="geminiOverlay" class="hidden absolute inset-x-3 bottom-3 z-50 rounded-2xl border shadow-2xl p-3 space-y-2" style="background: var(--app-card-elev); border-color: var(--app-accent); color: var(--app-fg);">
+            <!-- Persistent 4-Tab G Navigation Bottom Dock -->
+            <nav id="gnaviBottomNav" class="shrink-0 border-t px-2 py-1.5 grid grid-cols-4 gap-1" style="background: var(--app-card); border-color: var(--app-border);" aria-label="Điều hướng chính">
+              <button type="button" data-gtab="home" class="gnav-btn py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-xs font-semibold cursor-pointer"><span>🔍</span><span>Khám phá</span></button>
+              <button type="button" data-gtab="navigate" class="gnav-btn py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-xs font-semibold cursor-pointer"><span>🗺</span><span>Dẫn đường</span></button>
+              <button type="button" data-gtab="watch" class="gnav-btn py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-xs font-semibold cursor-pointer"><span>⌚</span><span>Đồng hồ</span></button>
+              <button type="button" data-gtab="settings" class="gnav-btn relative py-2 px-1 rounded-xl flex flex-col items-center gap-0.5 text-xs font-semibold cursor-pointer">
+                <span>⚙</span><span>Cài đặt</span>
+                <span id="navDoctorBadge" class="absolute top-1 right-3 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+              </button>
+            </nav>
+
+            <!-- Wrist Gemini Waveform Overlay -->
+            <div id="geminiOverlay" class="hidden absolute inset-x-3 bottom-20 z-50 rounded-2xl border shadow-2xl p-3 space-y-2" style="background: var(--app-card-elev); border-color: var(--app-accent); color: var(--app-fg);">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <div id="geminiWaveBars" class="flex items-end gap-0.5 h-6 w-12 shrink-0"></div>
                   <div class="min-w-0">
                     <div class="text-xs font-bold" style="color: var(--app-accent);">Wrist Gemini • BT HFP SCO</div>
-                    <div id="geminiStatusLine" class="text-xs truncate" style="color: var(--app-muted);">Đang lắng nghe qua mic đồng hồ...</div>
+                    <div class="text-xs truncate" style="color: var(--app-muted);">Audio Focus: DUCK 25% • Zero traffic TTS</div>
                   </div>
                 </div>
                 <button id="btnCloseGemini" type="button" class="w-10 h-10 rounded-full flex items-center justify-center border shrink-0 cursor-pointer" style="border-color: var(--app-border); color: var(--app-fg);" aria-label="Đóng Gemini">✕</button>
               </div>
-              <div id="geminiAnswerBox" class="rounded-xl p-2.5 text-xs leading-relaxed" style="background: var(--app-surface);">
-                "Phía trước khoảng 300m trên đường Võ Văn Kiệt có camera phạt nguội 50 km/h. Cây xăng Petrolimex gần nhất cách bạn 650m bên tay phải."
+              <div class="rounded-xl p-2.5 text-xs leading-relaxed" style="background: var(--app-surface);">
+                "Phía trước 300m đường Võ Văn Kiệt có camera phạt nguội 50 km/h. Cây xăng Petrolimex gần nhất cách 650m bên phải."
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btnGeminiNavAction" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white cursor-pointer">
-                  Dẫn đường cây xăng (mode=l)
-                </button>
-                <span class="text-xs" style="color: var(--app-muted);">Audio Focus: DUCK 25%</span>
-              </div>
+              <button id="btnGeminiNavAction" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white cursor-pointer">
+                Dẫn đường cây xăng (mode=l)
+              </button>
             </div>
           </div>
         </div>
@@ -668,20 +664,18 @@
     </main>
   </div>
 
-  <!-- MODAL 1: WatchMapFullscreenDialog (Native <dialog closedby="any">) -->
+  <!-- MODAL 1: Watch Fullscreen Dialog -->
   <dialog id="dlgWatchFullscreen" closedby="any" aria-labelledby="dlgWatchFsTitle" class="rounded-3xl p-0 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl w-[min(94vw,520px)] max-h-[92dvh] overflow-auto">
     <div class="p-4 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div>
-          <h2 id="dlgWatchFsTitle" class="text-base font-bold">Bản đồ đồng hồ 410×502 (Phóng to)</h2>
-          <p id="dlgWatchFsMeta" class="text-xs text-[var(--muted-foreground)]">Redmi Watch 5 Lite • AMOLED R=48px</p>
+          <h2 id="dlgWatchFsTitle" class="text-base font-bold">Redmi Watch 5 Lite 410×502 (Phóng to)</h2>
+          <p id="dlgWatchFsMeta" class="text-xs text-[var(--muted-foreground)]">AMOLED R=48px</p>
         </div>
-        <form method="dialog">
-          <button type="submit" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-sm" aria-label="Đóng phóng to">✕</button>
-        </form>
+        <form method="dialog"><button type="submit" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer text-sm" aria-label="Đóng">✕</button></form>
       </div>
       <div class="flex justify-center py-2">
-        <div id="fsBezel" class="watch-bezel-shell rounded-[42px] p-3">
+        <div class="watch-bezel-shell rounded-[42px] p-3">
           <div id="fsViewport" class="bg-black rounded-[34px] overflow-hidden">
             <canvas id="watchFsCanvas" width="410" height="502" class="block w-full h-full"></canvas>
           </div>
@@ -694,66 +688,70 @@
           <button type="button" data-rot="180" class="seg-rot px-2.5 py-1.5 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">180°</button>
           <button type="button" data-rot="270" class="seg-rot px-2.5 py-1.5 rounded-lg font-semibold border border-[var(--border)] cursor-pointer">270°</button>
         </div>
-        <div class="flex gap-2">
-          <button id="btnFsToggleTheme" type="button" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer">☀/🌙 Đổi nền</button>
-          <button id="btnFsExportBin" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Xuất PNG + .bin 3652</button>
-        </div>
+        <button id="btnFsExportBin" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Xuất PNG + .bin v3 (KB)</button>
       </div>
     </div>
   </dialog>
 
-  <!-- MODAL 2: SpeedLimitPresetDialog -->
+  <!-- MODAL 2: Report Incident Dialog -->
+  <dialog id="dlgIncident" closedby="any" aria-labelledby="dlgIncidentTitle" class="rounded-3xl p-4 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl w-[min(92vw,390px)]">
+    <div class="space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 id="dlgIncidentTitle" class="text-base font-bold">Báo sự cố trên tuyến</h2>
+        <form method="dialog"><button type="submit" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="Đóng">✕</button></form>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]">Chạm 1 lần để ghim ngay lên bản đồ điện thoại &amp; Redmi Watch 5 Lite:</p>
+      <div class="space-y-2 text-sm font-bold">
+        <button type="button" data-inc="jam" class="inc-btn w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-left flex items-center gap-3 cursor-pointer hover:opacity-90"><span>🚗</span><span>Kẹt xe</span></button>
+        <button type="button" data-inc="accident" class="inc-btn w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-left flex items-center gap-3 cursor-pointer hover:opacity-90"><span>💥</span><span>Tai nạn</span></button>
+        <button type="button" data-inc="flood" class="inc-btn w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-left flex items-center gap-3 cursor-pointer hover:opacity-90"><span>🌊</span><span>Ngập nước</span></button>
+        <button type="button" data-inc="camera" class="inc-btn w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-left flex items-center gap-3 cursor-pointer hover:opacity-90"><span>📸</span><span>Camera phạt nguội</span></button>
+        <button type="button" data-inc="police" class="inc-btn w-full p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] text-left flex items-center gap-3 cursor-pointer hover:opacity-90"><span>🚓</span><span>CSGT phía trước</span></button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- MODAL 3: Speed Limit Preset Dialog -->
   <dialog id="dlgSpeedLimit" closedby="any" aria-labelledby="dlgSpeedTitle" class="rounded-3xl p-4 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl w-[min(92vw,380px)]">
     <div class="space-y-3">
       <div class="flex items-center justify-between">
         <h2 id="dlgSpeedTitle" class="text-base font-bold">Biển giới hạn tốc độ VN</h2>
         <form method="dialog"><button type="submit" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="Đóng">✕</button></form>
       </div>
-      <p class="text-xs text-[var(--muted-foreground)]">Chọn mức giới hạn thủ công khi chưa có dữ liệu Waze:</p>
       <div id="speedPresetGrid" class="grid grid-cols-4 gap-3 py-1"></div>
     </div>
   </dialog>
 
-  <!-- MODAL 3: CoolwalkOrientationDialog -->
+  <!-- MODAL 4: 4-Way Orientation Dialog -->
   <dialog id="dlgOrientation" closedby="any" aria-labelledby="dlgOrientTitle" class="rounded-3xl p-4 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl w-[min(92vw,400px)]">
     <div class="space-y-3">
       <div class="flex items-center justify-between">
-        <h2 id="dlgOrientTitle" class="text-base font-bold">Xoay màn hình máy (0° / 90° / 180° / 270°)</h2>
+        <h2 id="dlgOrientTitle" class="text-base font-bold">Xoay màn hình máy (0°/90°/180°/270°)</h2>
         <form method="dialog"><button type="submit" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="Đóng">✕</button></form>
       </div>
       <div class="grid grid-cols-2 gap-2 text-xs">
-        <button type="button" data-phoneorient="0° Dọc chuẩn" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">📱 0° Dọc chuẩn</button>
-        <button type="button" data-phoneorient="180° USB ▲" class="orient-opt p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 font-semibold cursor-pointer text-left">🔌 180° USB ▲ (Gắn giá)</button>
-        <button type="button" data-phoneorient="90° Ngang trái" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">↻ 90° Ngang trái</button>
-        <button type="button" data-phoneorient="270° Ngang phải" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">↺ 270° Ngang phải</button>
+        <button type="button" data-phoneorient="portrait" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">📱 0° Dọc chuẩn</button>
+        <button type="button" data-phoneorient="portrait" class="orient-opt p-3 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 font-semibold cursor-pointer text-left">🔌 180° USB ▲</button>
+        <button type="button" data-phoneorient="landscape" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">↻ 90° Ngang trái</button>
+        <button type="button" data-phoneorient="landscape" class="orient-opt p-3 rounded-xl border border-[var(--border)] bg-[var(--background)] font-semibold cursor-pointer text-left">↺ 270° Ngang phải</button>
       </div>
-      <label class="block text-xs space-y-1">
-        <div class="flex justify-between">
-          <span class="text-[var(--muted-foreground)]">Tự khóa góc khi chạy trên</span>
-          <span id="autoLockReadout" class="font-semibold tabular-nums">15 km/h</span>
-        </div>
-        <input id="autoLockSlider" type="range" min="0" max="60" value="15" class="w-full accent-[var(--primary)]" />
-      </label>
     </div>
   </dialog>
 
-  <!-- MODAL 4: AddSavedPlaceDialog -->
+  <!-- MODAL 5: Add Saved Place Dialog -->
   <dialog id="dlgAddPlace" closedby="any" aria-labelledby="dlgAddPlaceTitle" class="rounded-3xl p-4 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] shadow-2xl w-[min(92vw,400px)]">
     <form id="formAddPlace" method="dialog" class="space-y-3">
       <div class="flex items-center justify-between">
         <h2 id="dlgAddPlaceTitle" class="text-base font-bold">Thêm điểm đến nhanh</h2>
         <button type="button" id="btnCancelAddPlace" class="w-9 h-9 rounded-full border border-[var(--border)] bg-[var(--background)] cursor-pointer" aria-label="Đóng">✕</button>
       </div>
-      <div class="space-y-1.5 text-xs">
-        <span class="text-[var(--muted-foreground)]">Biểu tượng:</span>
-        <div id="emojiPickerRow" class="flex flex-wrap gap-1.5">
-          <button type="button" data-emoji="🏠" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🏠</button>
-          <button type="button" data-emoji="🏢" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🏢</button>
-          <button type="button" data-emoji="⛽" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">⛽</button>
-          <button type="button" data-emoji="☕" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">☕</button>
-          <button type="button" data-emoji="❤️" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">❤️</button>
-          <button type="button" data-emoji="🛠️" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🛠️</button>
-        </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-emoji="🏠" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🏠</button>
+        <button type="button" data-emoji="🏢" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🏢</button>
+        <button type="button" data-emoji="⛽" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">⛽</button>
+        <button type="button" data-emoji="☕" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">☕</button>
+        <button type="button" data-emoji="❤️" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">❤️</button>
+        <button type="button" data-emoji="🛠️" class="emoji-pick px-2.5 py-1.5 rounded-lg border border-[var(--border)] text-base cursor-pointer">🛠️</button>
       </div>
       <label class="block text-xs space-y-1">
         <span class="text-[var(--muted-foreground)]">Tên ngắn</span>
@@ -765,14 +763,14 @@
       </label>
       <div class="flex justify-end gap-2 pt-1">
         <button type="button" id="btnCancelAddPlace2" class="px-3 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] text-xs font-semibold cursor-pointer">Hủy</button>
-        <button type="submit" value="save" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">Lưu điểm đến</button>
+        <button type="submit" value="save" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold cursor-pointer">Lưu</button>
       </div>
     </form>
   </dialog>
 
   <script>
     (() => {
-      // Safari fallback for closedby="any" (per Modern Web Guidance)
+      // Safari fallback for closedby="any"
       if (!('closedBy' in HTMLDialogElement.prototype)) {
         const outside = (e, dlg) => {
           const r = dlg.getBoundingClientRect();
@@ -784,238 +782,158 @@
           dlg.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e, dlg)) dlg.close(); });
         });
       }
-      document.querySelectorAll('dialog').forEach((dlg) => {
-        dlg.addEventListener('close', () => { dlg.returnValue = ''; });
-      });
+      document.querySelectorAll('dialog').forEach((dlg) => dlg.addEventListener('close', () => { dlg.returnValue = ''; }));
 
       const SCENARIOS = {
-        standby: {
-          id: 'standby',
-          label: 'Sẵn sàng',
-          maneuver: 'STRAIGHT',
-          turnText: 'Sẵn sàng dẫn đường',
-          street: 'Mở Google Maps / Waze',
-          speed: 0,
-          limit: 50,
-          dist: 0,
-          eta: '--:--',
-          remMin: '-- ph',
-          remDist: '-- km',
-          source: 'IDLE',
-          hazard: null,
-          lanes: [],
-          roundaboutExit: null,
-          isStandby: true,
-          isFreeDrive: false,
-          isArrival: false,
-        },
-        right_cam: {
-          id: 'right_cam',
-          label: 'Rẽ phải + Cam 50',
-          maneuver: 'TURN_RIGHT',
-          turnText: 'Rẽ phải',
-          street: 'Võ Văn Kiệt',
-          speed: 38,
-          limit: 50,
-          dist: 180,
-          eta: '16:22',
-          remMin: '32 ph',
-          remDist: '15 km',
-          source: 'GM+WZ',
-          hazard: { emoji: '📸', title: 'Cam phạt nguội', dist: 300, limit: 50 },
-          lanes: [
-            { dir: '↑', rec: false },
-            { dir: '↑', rec: false },
-            { dir: '↱', rec: true },
-          ],
-          roundaboutExit: null,
-          isStandby: false,
-          isFreeDrive: false,
-          isArrival: false,
-        },
-        roundabout: {
-          id: 'roundabout',
-          label: 'Vòng xuyến (2)',
-          maneuver: 'ROUNDABOUT_EXIT_2',
-          turnText: 'Vòng xuyến lối 2',
-          street: 'Lăng Cha Cả',
-          speed: 24,
-          limit: 40,
-          dist: 95,
-          eta: '16:29',
-          remMin: '18 ph',
-          remDist: '6.4 km',
-          source: 'GM+WZ',
-          hazard: { emoji: '🚓', title: 'CSGT phía trước', dist: 450, limit: 40 },
-          lanes: [
-            { dir: '↑', rec: false },
-            { dir: '↻', rec: true },
-            { dir: '→', rec: false },
-          ],
-          roundaboutExit: 2,
-          isStandby: false,
-          isFreeDrive: false,
-          isArrival: false,
-        },
-        overspeed: {
-          id: 'overspeed',
-          label: 'Quá tốc độ',
-          maneuver: 'SLIGHT_RIGHT',
-          turnText: 'Chếch phải',
-          street: 'Đại lộ Mai Chí Thọ',
-          speed: 68,
-          limit: 50,
-          dist: 65,
-          eta: '16:15',
-          remMin: '11 ph',
-          remDist: '8.2 km',
-          source: 'WZ',
-          hazard: { emoji: '⚡', title: 'Quá tốc độ 68/50', dist: 0, limit: 50 },
-          lanes: [
-            { dir: '↑', rec: false },
-            { dir: '↗', rec: true },
-            { dir: '↗', rec: true },
-          ],
-          roundaboutExit: null,
-          isStandby: false,
-          isFreeDrive: false,
-          isArrival: false,
-        },
-        freedrive: {
-          id: 'freedrive',
-          label: 'Radar tự do',
-          maneuver: 'STRAIGHT',
-          turnText: 'Radar tự do',
-          street: 'Nguyễn Văn Linh',
-          speed: 44,
-          limit: 60,
-          dist: 420,
-          eta: '--:--',
-          remMin: 'Tự do',
-          remDist: 'GNSS',
-          source: 'RADAR',
-          hazard: { emoji: '🚧', title: 'Đường đang sửa', dist: 260, limit: 60 },
-          lanes: [],
-          roundaboutExit: null,
-          isStandby: false,
-          isFreeDrive: true,
-          isArrival: false,
-        },
-        arrival: {
-          id: 'arrival',
-          label: 'Đã đến đích',
-          maneuver: 'DESTINATION_ARRIVED',
-          turnText: 'Đã đến đích',
-          street: 'Chợ Bến Thành, Q1',
-          speed: 5,
-          limit: 40,
-          dist: 0,
-          eta: '16:22',
-          remMin: '0 ph',
-          remDist: '0 m',
-          source: 'GM',
-          hazard: null,
-          lanes: [],
-          roundaboutExit: null,
-          isStandby: false,
-          isFreeDrive: false,
-          isArrival: true,
-        },
+        standby: { id: 'standby', label: 'Sẵn sàng', maneuver: 'STRAIGHT', turnText: 'Sẵn sàng dẫn đường', street: 'Mở Google Maps / Waze', speed: 0, limit: 50, dist: 0, eta: '--:--', remMin: '-- ph', remDist: '-- km', source: 'IDLE', hazard: null, lanes: [], roundaboutExit: null, isStandby: true, isFreeDrive: false, isArrival: false },
+        right_cam: { id: 'right_cam', label: 'Rẽ phải + Cam 50', maneuver: 'TURN_RIGHT', turnText: 'Rẽ phải', street: 'Võ Văn Kiệt', speed: 38, limit: 50, dist: 180, eta: '16:22', remMin: '32 ph', remDist: '15 km', source: 'GM+WZ', hazard: { emoji: '📸', title: 'Cam phạt nguội', dist: 300, limit: 50 }, lanes: [{ dir: '↑', rec: false }, { dir: '↑', rec: false }, { dir: '↱', rec: true }], roundaboutExit: null, isStandby: false, isFreeDrive: false, isArrival: false },
+        roundabout: { id: 'roundabout', label: 'Vòng xuyến (2)', maneuver: 'ROUNDABOUT_EXIT_2', turnText: 'Vòng xuyến lối 2', street: 'Lăng Cha Cả', speed: 24, limit: 40, dist: 95, eta: '16:29', remMin: '18 ph', remDist: '6.4 km', source: 'GM+WZ', hazard: { emoji: '🚓', title: 'CSGT phía trước', dist: 450, limit: 40 }, lanes: [{ dir: '↑', rec: false }, { dir: '↻', rec: true }, { dir: '→', rec: false }], roundaboutExit: 2, isStandby: false, isFreeDrive: false, isArrival: false },
+        overspeed: { id: 'overspeed', label: 'Quá tốc 68/50', maneuver: 'SLIGHT_RIGHT', turnText: 'Chếch phải', street: 'Đại lộ Mai Chí Thọ', speed: 68, limit: 50, dist: 65, eta: '16:15', remMin: '11 ph', remDist: '8.2 km', source: 'WZ', hazard: { emoji: '⚡', title: 'Quá tốc độ 68/50', dist: 0, limit: 50 }, lanes: [{ dir: '↑', rec: false }, { dir: '↗', rec: true }, { dir: '↗', rec: true }], roundaboutExit: null, isStandby: false, isFreeDrive: false, isArrival: false },
+        freedrive: { id: 'freedrive', label: 'Radar tự do', maneuver: 'STRAIGHT', turnText: 'Radar tự do', street: 'Nguyễn Văn Linh', speed: 44, limit: 60, dist: 420, eta: '--:--', remMin: 'Tự do', remDist: 'GNSS', source: 'RADAR', hazard: { emoji: '🚧', title: 'Đường đang sửa', dist: 260, limit: 60 }, lanes: [], roundaboutExit: null, isStandby: false, isFreeDrive: true, isArrival: false },
+        arrival: { id: 'arrival', label: 'Đã đến đích', maneuver: 'DESTINATION_ARRIVED', turnText: 'Đã đến đích', street: 'Chợ Bến Thành, Q1', speed: 5, limit: 40, dist: 0, eta: '16:22', remMin: '0 ph', remDist: '0 m', source: 'GM', hazard: null, lanes: [], roundaboutExit: null, isStandby: false, isFreeDrive: false, isArrival: true },
+      };
+
+      const ACCENTS = {
+        emerald: { label: 'Xanh Gnavi', header: '#0E6245', routeCore: '#22D3EE', sub: '#DCFCE7' },
+        ocean: { label: 'Xanh Google', header: '#1A73E8', routeCore: '#38BDF8', sub: '#DBEAFE' },
+        amber: { label: 'Vàng nắng gắt', header: '#B45309', routeCore: '#FACC15', sub: '#FEF3C7' },
+      };
+
+      const COMPRESS_PRESETS = {
+        kb16: { label: 'Siêu nhẹ 16 màu', colors: 16, kbRange: '~10–22 KB', estMapKb: 14.8, estArrowKb: 7.4 },
+        kb32: { label: 'Cân bằng 32 màu', colors: 32, kbRange: '~15–35 KB', estMapKb: 22.4, estArrowKb: 10.6 },
+        v240: { label: 'Đầy đủ 240 màu (.bin v2)', colors: 240, kbRange: '~206 KB', estMapKb: 206.4, estArrowKb: 206.4 },
+      };
+
+      const POIS = [
+        { emoji: '⛽', label: 'Trạm xăng' },
+        { emoji: '⚡', label: 'Trạm sạc' },
+        { emoji: '🔋', label: 'Đổi pin' },
+        { emoji: '🅿️', label: 'Bãi đỗ xe' },
+        { emoji: '☕', label: 'Cà phê' },
+        { emoji: '🏧', label: 'ATM' },
+        { emoji: '🏥', label: 'Bệnh viện' },
+        { emoji: '💊', label: 'Nhà thuốc' },
+      ];
+
+      const INCIDENTS = {
+        jam: { emoji: '🚗', title: 'Kẹt xe phía trước', dist: 220 },
+        accident: { emoji: '💥', title: 'Tai nạn giao thông', dist: 310 },
+        flood: { emoji: '🌊', title: 'Đường ngập nước', dist: 160 },
+        camera: { emoji: '📸', title: 'Camera phạt nguội', dist: 280 },
+        police: { emoji: '🚓', title: 'CSGT phía trước', dist: 360 },
       };
 
       const TRANSPORTS = [
         { id: 'STOCK_MI_FITNESS_TEXT', label: 'Stock Mi Fitness', cap: 'Thẻ chữ • <0.2s' },
-        { id: 'WATCHFACE_PHOTO_SYNC', label: 'Photo Sync (.png/.bin)', cap: '410×502 • .bin 3652' },
+        { id: 'WATCHFACE_PHOTO_SYNC', label: 'Photo Sync (.bin v3)', cap: '410×502 • KB' },
         { id: 'MI_FITNESS_MOD_RPK', label: 'Mi Fitness Mod .rpk', cap: 'Realtime Raster' },
         { id: 'GADGETBRIDGE_BLE', label: 'Gadgetbridge BLE', cap: 'BLE Direct' },
         { id: 'FUTURE_VELA_OR_WEAROS', label: 'Vela / WearOS', cap: 'Mở rộng sau' },
       ];
 
-      const DOCTOR_CHECKS_INIT = [
-        { id: 'bt', title: 'Bluetooth & Redmi Watch 5 Lite', desc: 'Đã kết nối BLE + HFP', mandatory: true, ok: true },
-        { id: 'nls', title: 'Notification Listener (NLS)', desc: 'Đọc Google Maps / Waze / Nhạc', mandatory: true, ok: true },
-        { id: 'post', title: 'POST_NOTIFICATIONS', desc: 'Bắn thẻ HyperOS sang Mi Fitness', mandatory: true, ok: true },
-        { id: 'loc', title: 'Vị trí GPS chính xác', desc: 'Tốc độ kế & Heading-Up map', mandatory: true, ok: true },
-        { id: 'bat', title: 'Bỏ tối ưu pin MIUI/HyperOS', desc: 'Chống đóng băng khi tắt màn', mandatory: true, ok: true },
-        { id: 'auto', title: 'Tự khởi chạy (Autostart)', desc: 'Xiaomi / Redmi giữ dịch vụ nền', mandatory: true, ok: false },
-        { id: 'mifit', title: 'Xác nhận Mi Fitness báo App', desc: 'Bật thông báo cho NavCoPilot', mandatory: false, ok: true },
-        { id: 'role', title: 'CallRedirection (*999 Gemini)', desc: 'Gọi nhanh Gemini 0ms từ cổ tay', mandatory: false, ok: true },
-        { id: 'waze', title: 'Waze Mod Data API (AIDL)', desc: 'Tự quét com.wazemod / WYN', mandatory: false, ok: true },
-        { id: 'hc', title: 'Health Connect GNSS', desc: 'Đồng bộ quãng đường .gpx', mandatory: false, ok: false },
+      const DOCTOR_INIT = [
+        { id: 'bt', title: 'Bluetooth & Redmi Watch 5 Lite', mandatory: true, ok: true },
+        { id: 'nls', title: 'Notification Listener (NLS)', mandatory: true, ok: true },
+        { id: 'post', title: 'POST_NOTIFICATIONS', mandatory: true, ok: true },
+        { id: 'loc', title: 'Vị trí GPS chính xác', mandatory: true, ok: true },
+        { id: 'bat', title: 'Bỏ tối ưu pin HyperOS', mandatory: true, ok: true },
+        { id: 'auto', title: 'Tự khởi chạy (Autostart)', mandatory: true, ok: false },
+        { id: 'mifit', title: 'Xác nhận Mi Fitness báo App', mandatory: false, ok: true },
+        { id: 'role', title: 'CallRedirection (*999)', mandatory: false, ok: true },
+        { id: 'waze', title: 'Waze Mod Data API', mandatory: false, ok: true },
+        { id: 'hc', title: 'Health Connect GNSS', mandatory: false, ok: false },
       ];
 
       const state = {
         form: 'portrait',
-        screen: 'cockpit',
-        watchTab: 'map',
-        portraitTab: 'watch', // Default to Watch Map so both Phone Map & Watch Map show at once!
-        mapFullscreen: false,
+        gTab: 'home',       // home | navigate | watch | settings
+        settingsSub: 'hub', // hub | doctor | lab
+        watchTab: 'map',    // map | card | music
         appTheme: 'night',
         scenarioId: 'right_cam',
+        travelMode: 'Xe máy',
+        searchQuery: '',
         speed: 38,
         limit: 50,
         dist: 180,
         rot: 0,
-        quant240: false,
         isPlayingMusic: true,
         isFollowing: true,
-        phonePanOffset: { x: 0, y: 0 },
+        mapFullscreen: false,
         rideRunning: false,
         rideTick: 0,
         geminiOpen: false,
+        reportedHazard: null,
+        // Exclusive Redmi Watch 5 Lite customization
+        cust: {
+          displayMode: 'map', // map | text
+          compression: 'kb32', // kb16 | kb32 | v240
+          lowMemoryKb: true,
+          accent: 'emerald', // emerald | ocean | amber
+          zoom: 'auto', // auto | close | wide
+          fontScale: 1.0, // 0.9 | 1.0 | 1.15
+          brightness: 85,
+          vibrateMeters: 200,
+          showClock: true,
+          showSpeed: true,
+          showEta: true,
+          showCamera: true,
+          batterySaver: false,
+          raiseWrist: true,
+          callBridge: false,
+        },
         transportId: 'WATCHFACE_PHOTO_SYNC',
-        labRawView: false,
-        phoneOrientLabel: '180° USB ▲',
-        autoLockSpeed: 15,
         selectedEmoji: '🏠',
         savedPlaces: [
           { id: 1, emoji: '🏠', title: 'Nhà riêng', query: '24 Nguyễn Trãi, Q5' },
-          { id: 2, emoji: '🏢', title: 'Công ty', query: 'Bitexco Financial Tower, Q1' },
+          { id: 2, emoji: '🏢', title: 'Công ty', query: 'Bitexco, Quận 1' },
           { id: 3, emoji: '⛽', title: 'Petrolimex', query: 'Petrolimex Võ Văn Kiệt' },
         ],
         tracks: [
-          { title: 'Đi làm sáng T2', dist: '8.4 km', max: '52 km/h', pts: 312 },
-          { title: 'Dạo bờ sông SG', dist: '14.2 km', max: '48 km/h', pts: 540 },
+          { title: 'Đi làm sáng T2', dist: '8.4 km', max: '52 km/h' },
+          { title: 'Dạo bờ sông SG', dist: '14.2 km', max: '48 km/h' },
         ],
-        doctorChecks: DOCTOR_CHECKS_INIT.map((x) => ({ ...x })),
+        doctorChecks: DOCTOR_INIT.map((x) => ({ ...x })),
         doctorToast: '',
         logs: [
-          '[16:20:01] WatchMap 410×502 sẵn sàng • R=48px • Palette 240 neo',
-          '[16:20:03] Waze Mod Data API: connected (com.wazemod.api v2)',
+          '[16:20:01] RW5L Watch Map 410×502 sẵn sàng • .bin v3 Deflate',
+          '[16:20:03] Vector route RWVR Delta Int16: 1.8 KB (300 pts)',
           '[16:20:04] BT Gatekeeper: Redmi Watch 5 Lite HFP+BLE OK',
         ],
       };
 
+      const curScenario = () => SCENARIOS[state.scenarioId];
+      const activeHazard = () => state.reportedHazard || curScenario().hazard;
+      const blockedDoctorCount = () => state.doctorChecks.filter((c) => c.mandatory && !c.ok).length;
       const addLog = (msg) => {
-        const now = new Date();
-        const t = now.toTimeString().slice(0, 8);
-        state.logs.unshift(`[${t}] ${msg}`);
+        state.logs.unshift(`[${new Date().toTimeString().slice(0, 8)}] ${msg}`);
         if (state.logs.length > 24) state.logs.pop();
       };
-
-      const showWatchFeedback = (msg) => {
-        const el = document.getElementById('watchFeedbackText');
-        if (el) el.textContent = msg;
+      const showFeedback = (msg) => {
+        document.getElementById('watchFeedbackText').textContent = msg;
         addLog(msg);
       };
 
-      const curScenario = () => SCENARIOS[state.scenarioId];
-
       const computeZoom = (dist, sc) => {
-        if (sc.isStandby || sc.isFreeDrive || sc.isArrival) return 0.95;
-        if (dist <= 80) return 1.35;
-        if (dist <= 220) return 0.95;
-        return 0.62;
+        const base = sc.isStandby || sc.isFreeDrive || sc.isArrival ? 0.95 : dist <= 80 ? 1.35 : dist <= 220 ? 0.95 : 0.62;
+        const mul = state.cust.zoom === 'close' ? 1.25 : state.cust.zoom === 'wide' ? 0.78 : 1.0;
+        return +(base * mul).toFixed(2);
       };
 
-      const computeTurnProgress = (dist) => {
-        if (dist === null || dist === undefined) return 0.05;
-        return Math.max(0.05, Math.min(1, 1 - dist / 500));
+      const estimateKbInfo = () => {
+        const p = COMPRESS_PRESETS[state.cust.compression];
+        let kb = state.cust.displayMode === 'text' ? p.estArrowKb : p.estMapKb;
+        if (state.cust.compression !== 'v240') {
+          if (state.cust.batterySaver) kb *= 0.82;
+          if (!state.cust.showEta) kb *= 0.93;
+          if (!state.cust.showSpeed) kb *= 0.95;
+        }
+        const v2Kb = 206.4;
+        const saved = Math.max(0, Math.min(99, Math.round(((v2Kb - kb) / v2Kb) * 100)));
+        return { kb: kb.toFixed(1), saved, v2Kb: Math.round(v2Kb), rawKb: 804, pctWidth: Math.max(4, Math.min(100, Math.round((kb / v2Kb) * 100))) };
       };
 
-      const blockedDoctorCount = () => state.doctorChecks.filter((c) => c.mandatory && !c.ok).length;
-
-      // ---------- WATCH RASTER RENDERER (mirrors GnaviWazeWatchRasterRenderer.kt) ----------
       function roundRectPath(ctx, x, y, w, h, r) {
         const rr = Math.min(r, w / 2, h / 2);
         ctx.beginPath();
@@ -1027,7 +945,7 @@
         ctx.closePath();
       }
 
-      function drawWatchManeuverVector(ctx, cx, cy, size, sc) {
+      function drawManeuverArrow(ctx, cx, cy, size, sc) {
         ctx.save();
         ctx.translate(cx, cy);
         ctx.strokeStyle = '#FFFFFF';
@@ -1035,1267 +953,840 @@
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         const s = size / 2;
-
         if (sc.isArrival) {
-          ctx.fillStyle = '#FFFFFF';
-          ctx.beginPath();
-          ctx.arc(0, -s * 0.2, s * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.28, s * 0.05);
-          ctx.lineTo(0, s * 0.72);
-          ctx.lineTo(s * 0.28, s * 0.05);
-          ctx.fill();
-          ctx.fillStyle = '#0E6245';
-          ctx.beginPath();
-          ctx.arc(0, -s * 0.2, s * 0.16, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.beginPath(); ctx.arc(0, -s * 0.2, s * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(-s * 0.28, s * 0.05); ctx.lineTo(0, s * 0.72); ctx.lineTo(s * 0.28, s * 0.05); ctx.fill();
+          ctx.fillStyle = ACCENTS[state.cust.accent].header;
+          ctx.beginPath(); ctx.arc(0, -s * 0.2, s * 0.16, 0, Math.PI * 2); ctx.fill();
         } else if (sc.roundaboutExit) {
           ctx.lineWidth = 4.5;
           ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-          ctx.beginPath();
-          ctx.arc(0, 0, s * 0.62, 0, Math.PI * 2);
-          ctx.stroke();
-
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.62, 0, Math.PI * 2); ctx.stroke();
           ctx.strokeStyle = '#FFFFFF';
           ctx.lineWidth = 6;
-          ctx.beginPath();
-          ctx.arc(0, 0, s * 0.62, Math.PI * 0.5, -Math.PI * 0.15, true);
-          ctx.stroke();
-
-          // Entry stem
-          ctx.beginPath();
-          ctx.moveTo(0, s * 0.92);
-          ctx.lineTo(0, s * 0.62);
-          ctx.stroke();
-
-          // Exit arrow top-right
+          ctx.beginPath(); ctx.arc(0, 0, s * 0.62, Math.PI * 0.5, -Math.PI * 0.15, true); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, s * 0.92); ctx.lineTo(0, s * 0.62); ctx.stroke();
           const ex = s * 0.92, ey = -s * 0.35;
-          ctx.beginPath();
-          ctx.moveTo(s * 0.55, -s * 0.25);
-          ctx.lineTo(ex, ey);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(ex + 3, ey - 2);
-          ctx.lineTo(ex - 11, ey - 8);
-          ctx.lineTo(ex - 7, ey + 9);
-          ctx.closePath();
-          ctx.fill();
-
-          // Bold exit digit in center
+          ctx.beginPath(); ctx.moveTo(s * 0.55, -s * 0.25); ctx.lineTo(ex, ey); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(ex + 3, ey - 2); ctx.lineTo(ex - 11, ey - 8); ctx.lineTo(ex - 7, ey + 9); ctx.closePath(); ctx.fill();
           ctx.font = `900 ${Math.round(s * 0.78)}px system-ui, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(String(sc.roundaboutExit), 0, 1);
         } else if (sc.maneuver === 'TURN_RIGHT') {
           ctx.lineWidth = 7;
           ctx.beginPath();
-          ctx.moveTo(-s * 0.25, s * 0.85);
-          ctx.lineTo(-s * 0.25, -s * 0.12);
+          ctx.moveTo(-s * 0.25, s * 0.85); ctx.lineTo(-s * 0.25, -s * 0.12);
           ctx.quadraticCurveTo(-s * 0.25, -s * 0.42, s * 0.12, -s * 0.42);
-          ctx.lineTo(s * 0.62, -s * 0.42);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(s * 0.92, -s * 0.42);
-          ctx.lineTo(s * 0.38, -s * 0.82);
-          ctx.lineTo(s * 0.38, -s * 0.02);
-          ctx.closePath();
-          ctx.fill();
+          ctx.lineTo(s * 0.62, -s * 0.42); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(s * 0.92, -s * 0.42); ctx.lineTo(s * 0.38, -s * 0.82); ctx.lineTo(s * 0.38, -s * 0.02); ctx.closePath(); ctx.fill();
         } else if (sc.maneuver === 'SLIGHT_RIGHT') {
           ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.moveTo(-s * 0.25, s * 0.85);
-          ctx.lineTo(-s * 0.1, s * 0.1);
-          ctx.lineTo(s * 0.55, -s * 0.58);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(s * 0.82, -s * 0.82);
-          ctx.lineTo(s * 0.18, -s * 0.66);
-          ctx.lineTo(s * 0.62, -s * 0.18);
-          ctx.closePath();
-          ctx.fill();
+          ctx.beginPath(); ctx.moveTo(-s * 0.25, s * 0.85); ctx.lineTo(-s * 0.1, s * 0.1); ctx.lineTo(s * 0.55, -s * 0.58); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(s * 0.82, -s * 0.82); ctx.lineTo(s * 0.18, -s * 0.66); ctx.lineTo(s * 0.62, -s * 0.18); ctx.closePath(); ctx.fill();
         } else {
           ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.moveTo(0, s * 0.85);
-          ctx.lineTo(0, -s * 0.45);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(0, -s * 0.9);
-          ctx.lineTo(-s * 0.46, -s * 0.25);
-          ctx.lineTo(s * 0.46, -s * 0.25);
-          ctx.closePath();
-          ctx.fill();
+          ctx.beginPath(); ctx.moveTo(0, s * 0.85); ctx.lineTo(0, -s * 0.45); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, -s * 0.9); ctx.lineTo(-s * 0.46, -s * 0.25); ctx.lineTo(s * 0.46, -s * 0.25); ctx.closePath(); ctx.fill();
         }
         ctx.restore();
       }
 
-      function applySimple240Quantize(ctx, w, h) {
-        const img = ctx.getImageData(0, 0, w, h);
-        const d = img.data;
-        // Fast deterministic 6x6x6 cube + anchor snap visual preview
-        for (let i = 0; i < d.length; i += 4) {
-          d[i] = Math.round(d[i] / 51) * 51;
-          d[i + 1] = Math.round(d[i + 1] / 51) * 51;
-          d[i + 2] = Math.round(d[i + 2] / 51) * 51;
-        }
-        ctx.putImageData(img, 0, 0);
-      }
-
-      function renderWatchMap(canvas, opts = {}) {
+      function renderWatchCanvas(canvas) {
         if (!canvas) return;
-        const rot = opts.rawMode ? 0 : state.rot;
-        const isLandscape = rot === 90 || rot === 270;
-        const W = isLandscape ? 502 : 410;
-        const H = isLandscape ? 410 : 502;
+        const isLand = state.rot === 90 || state.rot === 270;
+        const W = isLand ? 502 : 410;
+        const H = isLand ? 410 : 502;
         if (canvas.width !== W || canvas.height !== H) {
-          canvas.width = W;
-          canvas.height = H;
+          canvas.width = W; canvas.height = H;
         }
+        canvas.style.filter = `brightness(${state.cust.brightness}%)`;
         const ctx = canvas.getContext('2d');
         const sc = curScenario();
+        const hz = activeHazard();
+        const acc = ACCENTS[state.cust.accent];
         const isNight = state.appTheme === 'night';
         const isOver = !sc.isStandby && state.speed > state.limit;
-        const ppm = computeZoom(state.dist, sc);
-        const scale = ppm / 0.95;
+        const fMul = state.cust.fontScale;
 
         ctx.save();
         ctx.clearRect(0, 0, W, H);
-        // R=48px AMOLED corner-safe mask
         roundRectPath(ctx, 0, 0, W, H, 48);
         ctx.clip();
 
-        // 1. Base background (#121822 Night / #F6F2EC Day)
-        ctx.fillStyle = isNight ? '#121822' : '#F6F2EC';
-        ctx.fillRect(0, 0, W, H);
+        // MODE 2: G Navigation "Chữ & mũi tên lớn"
+        if (state.cust.displayMode === 'text') {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, W, H);
+          const cx = W / 2;
+          if (state.cust.showClock) {
+            roundRectPath(ctx, cx - 50, 18, 100, 30, 15);
+            ctx.fillStyle = '#1E293B'; ctx.fill();
+            ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 17px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('16:20', cx, 33);
+          }
+          const aCy = isLand ? H * 0.37 : 158;
+          const r = isLand ? 62 : 74;
+          ctx.fillStyle = isOver ? '#7F1D1D' : acc.header;
+          ctx.beginPath(); ctx.arc(cx, aCy, r, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = acc.routeCore; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(cx, aCy, r - 6, 0, Math.PI * 2); ctx.stroke();
+          drawManeuverArrow(ctx, cx, aCy, r * 1.15, sc);
 
-        // 2. Urban block grid + translucent 100m / 200m radar arcs
-        const carX = isLandscape ? 235 : 205;
-        const carY = isLandscape ? 278 : 346;
+          const distStr = sc.isStandby ? 'Sẵn sàng' : sc.isArrival ? 'ĐÃ ĐẾN!' : sc.isFreeDrive ? 'RADAR TỰ DO' : `${state.dist} m`;
+          ctx.fillStyle = isOver ? '#FCA5A5' : '#FFFFFF';
+          ctx.font = `900 ${Math.round((isLand ? 42 : 50) * fMul)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(distStr, cx, aCy + r + 40);
+
+          ctx.fillStyle = '#CBD5E1';
+          ctx.font = `bold ${Math.round(23 * fMul)}px system-ui, sans-serif`;
+          ctx.fillText(sc.street, cx, aCy + r + 76);
+
+          if (state.cust.showCamera && hz && !sc.isStandby) {
+            roundRectPath(ctx, 36, aCy + r + 96, W - 72, 34, 14);
+            ctx.fillStyle = '#DC2626'; ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.font = `bold ${Math.round(16 * fMul)}px system-ui, sans-serif`;
+            ctx.fillText(`${hz.emoji} ${hz.title} ${hz.dist > 0 ? `• ${hz.dist}m` : ''}`, cx, aCy + r + 113);
+          }
+
+          if (state.cust.showSpeed) {
+            ctx.fillStyle = isOver ? '#DC2626' : '#1A73E8';
+            ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(76, H - 56, 34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#FFFFFF'; ctx.font = '900 28px system-ui, sans-serif';
+            ctx.fillText(sc.isStandby ? '--' : String(state.speed), 76, H - 61);
+            ctx.font = 'bold 12px system-ui, sans-serif';
+            ctx.fillText(`/${state.limit}`, 76, H - 40);
+          }
+          if (state.cust.showEta) {
+            const left = state.cust.showSpeed ? 128 : 34;
+            roundRectPath(ctx, left, H - 84, W - left - 34, 56, 20);
+            ctx.fillStyle = '#121822'; ctx.fill();
+            ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = '#00E676'; ctx.font = `bold ${Math.round(21 * fMul)}px system-ui, sans-serif`;
+            ctx.fillText(sc.isStandby ? 'Chờ lộ trình' : `${sc.remMin} • ${sc.eta}`, left + (W - left - 34) / 2, H - 56);
+          }
+          ctx.restore();
+          return;
+        }
+
+        // MODE 1: Hero Full-Color 410×502 / 502×410 Map
+        const bg = isNight && state.cust.batterySaver ? '#000000' : isNight ? '#0B101B' : '#F6F2EC';
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+        const carX = isLand ? 225 : 205;
+        const carY = isLand ? 278 : 342;
+        const zoom = computeZoom(state.dist, sc);
+        const scale = zoom / 0.95;
         const drift = state.rideRunning ? (state.rideTick * 6) % 68 : 0;
 
-        ctx.strokeStyle = isNight ? 'rgba(148,163,184,0.11)' : 'rgba(15,23,42,0.08)';
-        ctx.fillStyle = isNight ? 'rgba(30,41,59,0.52)' : 'rgba(226,232,240,0.65)';
-        const gridStep = Math.round(68 * Math.min(1.25, Math.max(0.75, scale)));
-        for (let gx = -gridStep; gx < W + gridStep; gx += gridStep) {
-          for (let gy = -gridStep; gy < H + gridStep; gy += gridStep) {
-            const by = gy + drift;
-            roundRectPath(ctx, gx + 10, by + 10, gridStep - 20, gridStep - 20, 8);
-            ctx.fill();
-            ctx.stroke();
+        if (!(isNight && state.cust.batterySaver)) {
+          ctx.fillStyle = isNight ? 'rgba(30,41,59,0.52)' : 'rgba(226,232,240,0.72)';
+          ctx.strokeStyle = isNight ? 'rgba(148,163,184,0.10)' : 'rgba(15,23,42,0.08)';
+          const step = Math.round(68 * Math.min(1.25, Math.max(0.75, scale)));
+          for (let gx = -step; gx < W + step; gx += step) {
+            for (let gy = -step; gy < H + step; gy += step) {
+              roundRectPath(ctx, gx + 10, gy + drift + 10, step - 20, step - 20, 8);
+              ctx.fill(); ctx.stroke();
+            }
           }
         }
 
-        // Subtle arterial road crossing
-        ctx.strokeStyle = isNight ? 'rgba(51,65,85,0.75)' : 'rgba(203,213,225,0.9)';
-        ctx.lineWidth = 22;
-        ctx.beginPath();
-        ctx.moveTo(0, carY - 120 * scale + drift * 0.4);
-        ctx.lineTo(W, carY - 120 * scale + drift * 0.4);
-        ctx.stroke();
-
-        // Radar range arcs (100m / 200m)
-        ctx.strokeStyle = isNight ? 'rgba(34,211,238,0.22)' : 'rgba(14,98,69,0.18)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([6, 6]);
-        ctx.beginPath(); ctx.arc(carX, carY, 95 * scale, Math.PI, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(carX, carY, 175 * scale, Math.PI, Math.PI * 2); ctx.stroke();
+        // Radar arcs
+        ctx.strokeStyle = isNight ? 'rgba(34,211,238,0.22)' : 'rgba(14,98,69,0.20)';
+        ctx.lineWidth = 1.5; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.arc(carX, carY, 92 * scale, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(carX, carY, 170 * scale, Math.PI, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
 
-        // 3. Route Polyline (Heading-Up, -Y is ahead)
         if (!sc.isStandby) {
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
           const drawPath = () => {
             ctx.beginPath();
             if (sc.isFreeDrive) {
-              ctx.moveTo(carX, carY + 34);
-              ctx.lineTo(carX, carY - 220 * scale);
+              ctx.moveTo(carX, carY + 34); ctx.lineTo(carX, carY - 220 * scale);
             } else if (sc.isArrival) {
-              ctx.moveTo(carX, carY + 26);
-              ctx.lineTo(carX, carY - 96);
+              ctx.moveTo(carX, carY + 26); ctx.lineTo(carX, carY - 96);
             } else if (sc.roundaboutExit) {
-              const rCy = carY - 110 * scale;
-              ctx.moveTo(carX, carY + 34);
-              ctx.lineTo(carX, rCy + 42 * scale);
+              const rCy = carY - 108 * scale;
+              ctx.moveTo(carX, carY + 34); ctx.lineTo(carX, rCy + 42 * scale);
               ctx.arc(carX, rCy, 42 * scale, Math.PI * 0.5, -Math.PI * 0.1, true);
               ctx.lineTo(carX + 125 * scale, rCy - 52 * scale);
             } else if (sc.maneuver === 'TURN_RIGHT') {
-              const turnY = carY - 120 * scale;
-              ctx.moveTo(carX, carY + 42);
-              ctx.lineTo(carX, turnY + 18);
-              ctx.quadraticCurveTo(carX, turnY, carX + 18, turnY);
-              ctx.lineTo(W + 10, turnY);
-            } else if (sc.maneuver === 'SLIGHT_RIGHT') {
-              ctx.moveTo(carX, carY + 42);
-              ctx.lineTo(carX, carY - 92 * scale);
-              ctx.lineTo(carX + 115 * scale, carY - 220 * scale);
+              const turnY = carY - 118 * scale;
+              ctx.moveTo(carX, carY + 42); ctx.lineTo(carX, turnY + 18);
+              ctx.quadraticCurveTo(carX, turnY, carX + 18, turnY); ctx.lineTo(W + 10, turnY);
             } else {
-              ctx.moveTo(carX, carY + 42);
-              ctx.lineTo(carX, carY - 240 * scale);
+              ctx.moveTo(carX, carY + 42); ctx.lineTo(carX, carY - 240 * scale);
             }
           };
-
-          // Road casing (#4F46E5) + vivid core (#22D3EE or emerald arrival)
-          drawPath();
-          ctx.strokeStyle = sc.isFreeDrive ? '#065F46' : isOver ? '#991B1B' : '#4F46E5';
-          ctx.lineWidth = 22;
-          ctx.stroke();
-
-          drawPath();
-          ctx.strokeStyle = sc.isFreeDrive ? '#00E676' : isOver ? '#F87171' : '#22D3EE';
-          ctx.lineWidth = 12;
-          ctx.stroke();
-
-          // White direction chevrons on active route
-          ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-          ctx.lineWidth = 2.6;
-          for (let d = 1; d <= 2; d++) {
-            const cyChev = carY - d * 52 * scale;
-            ctx.beginPath();
-            ctx.moveTo(carX - 6, cyChev + 5);
-            ctx.lineTo(carX, cyChev - 4);
-            ctx.lineTo(carX + 6, cyChev + 5);
-            ctx.stroke();
-          }
-
-          // Roundabout inner ring + 4 spokes
-          if (sc.roundaboutExit) {
-            const rCy = carY - 110 * scale;
-            ctx.fillStyle = isNight ? '#1E293B' : '#CBD5E1';
-            ctx.beginPath(); ctx.arc(carX, rCy, 24 * scale, 0, Math.PI * 2); ctx.fill();
-          }
-
-          // Arrival pin
-          if (sc.isArrival) {
-            const py = carY - 108;
-            ctx.fillStyle = '#00E676';
-            ctx.beginPath(); ctx.arc(carX, py, 16, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#052E16';
-            ctx.beginPath(); ctx.arc(carX, py, 6, 0, Math.PI * 2); ctx.fill();
-          }
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          drawPath(); ctx.strokeStyle = isOver ? '#991B1B' : '#0D47A1'; ctx.lineWidth = 22; ctx.stroke();
+          drawPath(); ctx.strokeStyle = isOver ? '#F87171' : acc.routeCore; ctx.lineWidth = 12; ctx.stroke();
         }
 
-        // 4. Vehicle Puck
+        // Rider puck
         if (sc.isFreeDrive) {
-          ctx.strokeStyle = '#00E676';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#00E676'; ctx.lineWidth = 4;
           ctx.beginPath(); ctx.arc(carX, carY, 26, 0, Math.PI * 2); ctx.stroke();
         }
-        ctx.fillStyle = isNight ? 'rgba(34,211,238,0.22)' : 'rgba(14,98,69,0.20)';
-        ctx.beginPath(); ctx.arc(carX, carY, 20, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.strokeStyle = isOver ? '#DC2626' : '#0284C7';
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.moveTo(carX, carY - 15);
-        ctx.lineTo(carX + 12, carY + 12);
-        ctx.lineTo(carX, carY + 6);
-        ctx.lineTo(carX - 12, carY + 12);
-        ctx.closePath();
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = isOver ? '#DC2626' : '#0284C7'; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(carX, carY - 15); ctx.lineTo(carX + 12, carY + 12); ctx.lineTo(carX, carY + 6); ctx.lineTo(carX - 12, carY + 12); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        // Top Card
+        const cardW = isLand ? 316 : W - 40;
+        const cardH = isLand ? 112 : 122;
+        roundRectPath(ctx, 20, 16, cardW, cardH, 24);
+        ctx.fillStyle = sc.isStandby ? '#1E293B' : isOver ? '#991B1B' : acc.header;
         ctx.fill();
-        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 2; ctx.stroke();
+        drawManeuverArrow(ctx, 64, 16 + cardH * 0.45, 56, sc);
 
-        // 5. Hazard badge on map (when active)
-        if (sc.hazard && !sc.isStandby) {
-          const hx = isLandscape ? 372 : 306;
-          const hy = isLandscape ? 210 : 254;
-          roundRectPath(ctx, hx - 58, hy - 20, 116, 40, 14);
-          ctx.fillStyle = '#B91C1C';
-          ctx.fill();
-          ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.fillStyle = '#FFFFFF';
-          ctx.font = 'bold 16px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const hLabel = sc.hazard.dist > 0 ? `${sc.hazard.emoji} ${sc.hazard.dist}m` : `${sc.hazard.emoji} ${state.speed}/${state.limit}`;
-          ctx.fillText(hLabel, hx, hy + 1);
+        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        const distLbl = sc.isStandby ? 'Sẵn sàng' : sc.isArrival ? 'Đã đến!' : sc.isFreeDrive ? 'Radar' : `${state.dist} m`;
+        ctx.font = `900 ${Math.round((isLand ? 34 : 38) * fMul)}px system-ui, sans-serif`;
+        ctx.fillText(distLbl, 106, 66);
+
+        if (state.cust.showClock) {
+          ctx.fillStyle = '#00E676'; ctx.beginPath(); ctx.arc(20 + cardW - 64, 34, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#E2E8F0'; ctx.font = 'bold 14px system-ui, sans-serif';
+          ctx.fillText('16:20', 20 + cardW - 54, 39);
         }
 
-        // 6. Top Enlarged Maneuver Card (NO fake bottom tab bar or recenter button!)
-        const cardX = isLandscape ? 22 : 20;
-        const cardY = isLandscape ? 16 : 18;
-        const cardW = isLandscape ? 316 : W - 40;
-        const cardH = isLandscape ? 112 : 122;
-        const cardBg = sc.isStandby ? '#1E293B' : isOver ? '#991B1B' : sc.isArrival ? '#0E6245' : sc.isFreeDrive ? '#0E6245' : '#0E6245';
+        ctx.fillStyle = acc.sub;
+        ctx.font = `bold ${Math.round(20 * fMul)}px system-ui, sans-serif`;
+        ctx.fillText(sc.street.slice(0, 18), 106, 98);
 
-        roundRectPath(ctx, cardX, cardY, cardW, cardH, 24);
-        ctx.fillStyle = cardBg;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        drawWatchManeuverVector(ctx, cardX + 44, cardY + cardH * 0.45, 58, sc);
-
-        ctx.fillStyle = '#FFFFFF';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'alphabetic';
-        const distLabel = sc.isStandby ? 'Sẵn sàng' : sc.isArrival ? 'Đã đến!' : sc.isFreeDrive ? 'Radar' : state.dist >= 1000 ? `${(state.dist / 1000).toFixed(1)} km` : `${state.dist} m`;
-        ctx.font = `900 ${isLandscape ? 36 : 40}px system-ui, sans-serif`;
-        ctx.fillText(distLabel, cardX + 86, cardY + 52);
-
-        ctx.fillStyle = '#DCFCE7';
-        ctx.font = 'bold 21px system-ui, sans-serif';
-        ctx.fillText(sc.street.slice(0, isLandscape ? 18 : 20), cardX + 86, cardY + 84);
-
-        // Compact lane pills inside portrait card
-        if (!isLandscape && sc.lanes.length > 0) {
-          let lx = cardX + 86;
-          sc.lanes.forEach((ln) => {
-            roundRectPath(ctx, lx, cardY + 93, 30, 22, 6);
-            ctx.fillStyle = ln.rec ? '#FFFFFF' : 'rgba(255,255,255,0.22)';
-            ctx.fill();
-            ctx.fillStyle = ln.rec ? '#0E6245' : '#FFFFFF';
-            ctx.font = 'bold 14px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(ln.dir, lx + 15, cardY + 104);
-            lx += 36;
-          });
+        // Camera / Reported Hazard Ribbon
+        if (state.cust.showCamera && hz && !sc.isStandby) {
+          const hy = 16 + cardH + 6;
+          roundRectPath(ctx, 22, hy, cardW - 4, 34, 14);
+          ctx.fillStyle = '#DC2626'; ctx.fill();
+          ctx.fillStyle = '#FFFFFF'; ctx.font = `bold ${Math.round(17 * fMul)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(`${hz.emoji} ${hz.title} ${hz.dist > 0 ? `• ${hz.dist}m` : ''}`, 22 + (cardW - 4) / 2, hy + 17);
         }
 
-        // 7. Speed Bubble + VN Speed Limit Ring
-        const spCx = isLandscape ? 430 : 340;
-        const spCy = isLandscape ? 72 : 422;
-        ctx.fillStyle = isOver ? '#DC2626' : isNight ? '#0F172A' : '#FFFFFF';
-        ctx.strokeStyle = isOver ? '#FCA5A5' : '#00E676';
-        ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.arc(spCx, spCy, 44, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Speed + Limit
+        if (state.cust.showSpeed) {
+          const spX = isLand ? 430 : 340;
+          const spY = isLand ? 72 : 422;
+          const limY = isLand ? 148 : 336;
+          ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#DC2626'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(spX, limY, 27, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#0F172A'; ctx.font = '900 22px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(state.limit), spX, limY + 1);
 
-        ctx.fillStyle = isOver || isNight ? '#FFFFFF' : '#0F172A';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '900 34px system-ui, sans-serif';
-        ctx.fillText(sc.isStandby ? '--' : String(state.speed), spCx, spCy - 5);
-        ctx.fillStyle = isOver ? '#FEE2E2' : isNight ? '#94A3B8' : '#475569';
-        ctx.font = 'bold 12px system-ui, sans-serif';
-        ctx.fillText('km/h', spCx, spCy + 21);
-
-        // VN Speed Limit Circle Sign
-        const limCx = isLandscape ? 430 : 340;
-        const limCy = isLandscape ? 148 : 336;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.strokeStyle = '#DC2626';
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.arc(limCx, limCy, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#0F172A';
-        ctx.font = '900 24px system-ui, sans-serif';
-        ctx.fillText(String(state.limit), limCx, limCy + 1);
-
-        // 8. Bottom ETA Pill (clean, no fake chrome!)
-        const etaX = isLandscape ? 24 : 24;
-        const etaY = isLandscape ? 332 : 400;
-        const etaW = isLandscape ? 260 : 254;
-        const etaH = 58;
-        roundRectPath(ctx, etaX, etaY, etaW, etaH, 22);
-        ctx.fillStyle = isNight ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.95)';
-        ctx.fill();
-        ctx.strokeStyle = isNight ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.16)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
-        ctx.fillStyle = isNight ? '#00E676' : '#0E6245';
-        ctx.font = '900 25px system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(sc.isStandby ? 'Chờ GPS' : sc.remMin, etaX + 18, etaY + etaH / 2);
-
-        ctx.fillStyle = isNight ? '#E2E8F0' : '#334155';
-        ctx.font = 'bold 20px system-ui, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(sc.isStandby ? '--:--' : `${sc.eta} • ${sc.remDist}`, etaX + etaW - 18, etaY + etaH / 2);
-
-        // Standby subtle badge
-        if (sc.isStandby) {
-          roundRectPath(ctx, W / 2 - 110, H / 2 - 18, 220, 44, 16);
-          ctx.fillStyle = isNight ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.92)';
-          ctx.fill();
-          ctx.fillStyle = isNight ? '#38BDF8' : '#0284C7';
-          ctx.font = 'bold 18px system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('Sẵn sàng kết nối', W / 2, H / 2 + 4);
+          ctx.fillStyle = isOver ? '#DC2626' : isNight ? '#0F172A' : '#FFFFFF';
+          ctx.strokeStyle = isOver ? '#FCA5A5' : '#00E676'; ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.arc(spX, spY, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = isOver || isNight ? '#FFFFFF' : '#0F172A';
+          ctx.font = '900 32px system-ui, sans-serif';
+          ctx.fillText(sc.isStandby ? '--' : String(state.speed), spX, spY - 5);
+          ctx.font = 'bold 12px system-ui, sans-serif';
+          ctx.fillText('km/h', spX, spY + 20);
         }
 
-        // Optional 240-color .bin 3652 preview quantization
-        if (state.quant240) {
-          applySimple240Quantize(ctx, W, H);
-          roundRectPath(ctx, W - 120, H - 30, 98, 22, 8);
-          ctx.fillStyle = 'rgba(0,0,0,0.72)';
-          ctx.fill();
-          ctx.fillStyle = '#22D3EE';
-          ctx.font = 'bold 11px monospace';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('.bin 3652 • 240c', W - 71, H - 19);
+        // Bottom ETA pill
+        if (state.cust.showEta) {
+          const eY = isLand ? 332 : 400;
+          const eW = isLand ? 260 : 254;
+          roundRectPath(ctx, 24, eY, eW, 56, 20);
+          ctx.fillStyle = isNight ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.95)'; ctx.fill();
+          ctx.strokeStyle = isNight ? 'rgba(148,163,184,0.35)' : 'rgba(15,23,42,0.16)'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = isNight ? '#00E676' : '#0E6245'; ctx.font = '900 23px system-ui, sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(sc.isStandby ? 'Chờ GPS' : sc.remMin, 42, eY + 28);
+          ctx.fillStyle = isNight ? '#E2E8F0' : '#334155'; ctx.font = 'bold 18px system-ui, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText(sc.isStandby ? '--:--' : `${sc.eta} • ${sc.remDist}`, 24 + eW - 18, eY + 28);
         }
 
-        // Bezel rim highlight
-        roundRectPath(ctx, 1, 1, W - 2, H - 2, 48);
-        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        // Subtle KB stamp inside corner-safe area
+        const kbInfo = estimateKbInfo();
+        roundRectPath(ctx, W - 122, H - 30, 100, 22, 8);
+        ctx.fillStyle = 'rgba(0,0,0,0.68)'; ctx.fill();
+        ctx.fillStyle = '#22D3EE'; ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(`${COMPRESS_PRESETS[state.cust.compression].colors}c • ${kbInfo.kb}KB`, W - 72, H - 19);
 
         ctx.restore();
       }
 
-      // ---------- PHONE MAPLIBRE-STYLE VECTOR CANVAS ----------
-      function renderPhoneMapCanvas(canvas) {
+      function renderPhoneMap(canvas) {
         if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
-        const w = Math.max(260, Math.round(rect.width || 380));
-        const h = Math.max(200, Math.round(rect.height || 300));
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w;
-          canvas.height = h;
-        }
+        const w = Math.max(240, Math.round(rect.width || 380));
+        const h = Math.max(180, Math.round(rect.height || 260));
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         const ctx = canvas.getContext('2d');
         const isNight = state.appTheme === 'night';
         const sc = curScenario();
+        const hz = activeHazard();
         const isOver = !sc.isStandby && state.speed > state.limit;
-        const cx = w * 0.5 + (state.isFollowing ? 0 : state.phonePanOffset.x);
-        const cy = h * 0.66 + (state.isFollowing ? 0 : state.phonePanOffset.y);
+        const cx = w * 0.5, cy = h * 0.66;
         const drift = state.rideRunning ? (state.rideTick * 5) % 64 : 0;
 
-        ctx.fillStyle = isNight ? '#0B1220' : '#E5ECF4';
-        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = isNight ? '#0B1220' : '#E5ECF4'; ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = isNight ? '#132742' : '#B7D9F7'; ctx.lineWidth = 38; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-20, h * 0.85); ctx.quadraticCurveTo(w * 0.3, h * 0.72, w * 0.75, h * 0.92); ctx.lineTo(w + 40, h * 0.78); ctx.stroke();
 
-        // Saigon River curve subtle graphic
-        ctx.strokeStyle = isNight ? '#132742' : '#B7D9F7';
-        ctx.lineWidth = 42;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-20, h * 0.85);
-        ctx.quadraticCurveTo(w * 0.3, h * 0.72, w * 0.75, h * 0.92);
-        ctx.lineTo(w + 40, h * 0.78);
-        ctx.stroke();
-
-        // City blocks
-        ctx.fillStyle = isNight ? 'rgba(30,41,59,0.55)' : 'rgba(255,255,255,0.68)';
+        ctx.fillStyle = isNight ? 'rgba(30,41,59,0.55)' : 'rgba(255,255,255,0.7)';
         for (let x = -40; x < w + 60; x += 64) {
           for (let y = -64; y < h + 64; y += 64) {
-            roundRectPath(ctx, x + 8, y + drift + 8, 48, 48, 8);
-            ctx.fill();
+            roundRectPath(ctx, x + 8, y + drift + 8, 48, 48, 8); ctx.fill();
           }
         }
-
-        // Route & street names
         if (!sc.isStandby) {
-          const drawRoute = () => {
-            ctx.beginPath();
-            ctx.moveTo(cx, h + 10);
-            ctx.lineTo(cx, cy - h * 0.25);
-            if (sc.roundaboutExit) {
-              ctx.arc(cx, cy - h * 0.32, 26, Math.PI * 0.5, -Math.PI * 0.1, true);
-              ctx.lineTo(cx + 120, cy - h * 0.44);
-            } else if (sc.maneuver === 'TURN_RIGHT' || sc.maneuver === 'SLIGHT_RIGHT') {
-              ctx.quadraticCurveTo(cx, cy - h * 0.34, cx + 26, cy - h * 0.34);
-              ctx.lineTo(w + 20, cy - h * 0.34);
-            } else {
-              ctx.lineTo(cx, -20);
-            }
+          const p = () => {
+            ctx.beginPath(); ctx.moveTo(cx, h + 10); ctx.lineTo(cx, cy - h * 0.25);
+            if (sc.maneuver === 'TURN_RIGHT' || sc.maneuver === 'SLIGHT_RIGHT') {
+              ctx.quadraticCurveTo(cx, cy - h * 0.34, cx + 26, cy - h * 0.34); ctx.lineTo(w + 20, cy - h * 0.34);
+            } else { ctx.lineTo(cx, -20); }
           };
-          drawRoute();
-          ctx.strokeStyle = isOver ? '#991B1B' : '#4338CA';
-          ctx.lineWidth = 14;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.stroke();
-
-          drawRoute();
-          ctx.strokeStyle = sc.isFreeDrive ? '#00E676' : isOver ? '#F87171' : '#22D3EE';
-          ctx.lineWidth = 7;
-          ctx.stroke();
-
-          // Hazard pin
-          if (sc.hazard) {
-            const px = cx + 68;
-            const py = cy - h * 0.34;
-            roundRectPath(ctx, px - 52, py - 24, 104, 24, 10);
-            ctx.fillStyle = '#DC2626';
-            ctx.fill();
-            ctx.fillStyle = '#FFFFFF';
-            ctx.font = 'bold 11px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(`${sc.hazard.emoji} ${sc.hazard.title.slice(0, 11)}`, px, py - 12);
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          p(); ctx.strokeStyle = isOver ? '#991B1B' : '#0D47A1'; ctx.lineWidth = 14; ctx.stroke();
+          p(); ctx.strokeStyle = isOver ? '#F87171' : ACCENTS[state.cust.accent].routeCore; ctx.lineWidth = 7; ctx.stroke();
+          if (hz) {
+            const px = cx + 64, py = cy - h * 0.34;
+            roundRectPath(ctx, px - 56, py - 26, 112, 24, 10);
+            ctx.fillStyle = '#DC2626'; ctx.fill();
+            ctx.fillStyle = '#FFFFFF'; ctx.font = 'bold 11px system-ui, sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(`${hz.emoji} ${hz.title.slice(0, 12)}`, px, py - 14);
           }
         }
-
-        // MapLibre Vehicle Puck (pulsing halo + core + rotated ▲)
-        const pulseR = 20 + Math.sin(Date.now() / 320) * 4;
-        ctx.fillStyle = isOver ? 'rgba(239,68,68,0.25)' : 'rgba(34,211,238,0.24)';
-        ctx.beginPath(); ctx.arc(cx, cy, pulseR, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.strokeStyle = isOver ? '#DC2626' : '#0284C7';
-        ctx.lineWidth = 3;
+        // Vehicle puck
+        ctx.fillStyle = 'rgba(34,211,238,0.24)'; ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = isOver ? '#DC2626' : '#0284C7'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = isOver ? '#DC2626' : '#0284C7';
-        ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('▲', cx, cy + 0.5);
-
-        // Street pill label
-        roundRectPath(ctx, cx - 72, h - 34, 144, 24, 12);
-        ctx.fillStyle = isNight ? 'rgba(15,23,42,0.85)' : 'rgba(255,255,255,0.92)';
-        ctx.fill();
-        ctx.fillStyle = isNight ? '#E2E8F0' : '#0F172A';
-        ctx.font = 'bold 11px system-ui, sans-serif';
-        ctx.fillText(sc.street, cx, h - 22);
+        ctx.fillStyle = isOver ? '#DC2626' : '#0284C7'; ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('▲', cx, cy + 0.5);
       }
 
-      // ---------- HTML RENDERING OF WATCH SIDEBAR / HYPEROS / MUSIC ----------
+      // ---------- APP SCREENS (4 G Navigation Tabs) ----------
+      function buildHomeHtml() {
+        const kb = estimateKbInfo();
+        const modes = ['Xe máy', 'Ô tô', 'Xe đạp', 'Đi bộ'];
+        return `
+          <div class="flex-1 overflow-y-auto">
+            <div class="relative h-[200px]">
+              <canvas id="phoneMapCanvas" class="w-full h-full block"></canvas>
+              <div class="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-full font-bold text-white shadow" style="background:${ACCENTS[state.cust.accent].header};">● G Navigation</span>
+                <button type="button" data-gtab="watch" class="px-2.5 py-1 rounded-full font-bold shadow border cursor-pointer" style="background:var(--app-card-elev); border-color:var(--app-border);">⌚ 410×502 • ${kb.kb} KB</button>
+              </div>
+            </div>
+            <div class="p-3 space-y-3">
+              <!-- Search Card -->
+              <div class="rounded-2xl p-3 border space-y-2.5" style="background:var(--app-card); border-color:var(--app-border);">
+                <div class="text-sm font-black">Bạn muốn đi đâu?</div>
+                <div class="flex gap-2">
+                  <input id="homeSearchInput" type="text" value="${state.searchQuery}" placeholder="Nhập địa chỉ / link maps.app.goo.gl" class="flex-1 min-w-0 px-3 py-2 rounded-xl border text-xs" style="background:var(--app-surface); border-color:var(--app-border); color:var(--app-fg);" />
+                  <button type="button" id="btnHomeGo" class="px-4 py-2 rounded-xl text-xs font-bold text-white cursor-pointer" style="background:${ACCENTS[state.cust.accent].header};">Đi</button>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  ${modes.map((m) => `<button type="button" data-mode="${m}" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border whitespace-nowrap cursor-pointer" style="background:${state.travelMode === m ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${state.travelMode === m ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${m}</button>`).join('')}
+                </div>
+              </div>
+
+              <!-- 8 Quick POI Categories -->
+              <div class="space-y-1.5">
+                <div class="text-xs font-bold">Tìm nhanh quanh bạn (8 tiện ích)</div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                  ${POIS.map((p) => `<button type="button" data-poi="${p.label}" class="px-2.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap cursor-pointer shrink-0" style="background:var(--app-card); border-color:var(--app-border);">${p.emoji} ${p.label}</button>`).join('')}
+                </div>
+              </div>
+
+              <!-- Pathway 1: Direct Watch Map 410×502 -->
+              <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:rgba(16,185,129,0.55);">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-black">Bản đồ 410×502 trên Redmi Watch 5 Lite</div>
+                    <div class="text-xs" style="color:var(--app-muted);">${state.cust.displayMode === 'map' ? 'Bản đồ thu nhỏ' : 'Chữ & mũi tên lớn'} • ${COMPRESS_PRESETS[state.cust.compression].label}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-lg text-xs font-bold text-emerald-500 whitespace-nowrap" style="background:rgba(16,185,129,0.16);">${kb.kb} KB</span>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" data-gtab="navigate" class="flex-1 py-2 rounded-xl text-xs font-bold text-white cursor-pointer" style="background:${ACCENTS[state.cust.accent].header};">Bắt đầu dẫn đường</button>
+                  <button type="button" data-gtab="watch" class="px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer" style="border-color:var(--app-border);">Tùy chỉnh</button>
+                </div>
+              </div>
+
+              <!-- Saved Places -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold">Điểm đến nhanh</span>
+                  <button type="button" id="btnAddPlace" class="font-bold cursor-pointer" style="color:var(--app-accent);">+ Thêm</button>
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  ${state.savedPlaces.map((p) => `<div class="inline-flex items-center rounded-xl border text-xs shrink-0 overflow-hidden" style="background:var(--app-card); border-color:var(--app-border);"><button type="button" data-navplace="${p.title}" class="px-2.5 py-1.5 font-semibold cursor-pointer">${p.emoji} ${p.title}</button><button type="button" data-delplace="${p.id}" class="w-8 h-8 border-l cursor-pointer hover:text-red-500" style="border-color:var(--app-border);" aria-label="Xóa ${p.title}">✕</button></div>`).join('')}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildNavigateHtml() {
+        const sc = curScenario();
+        const hz = activeHazard();
+        const kb = estimateKbInfo();
+        const isOver = !sc.isStandby && state.speed > state.limit;
+        return `
+          <div class="relative flex-1 flex flex-col min-h-0">
+            <canvas id="phoneMapCanvas" class="w-full flex-1 block min-h-[260px]"></canvas>
+            <!-- Top Maneuver Banner -->
+            <div class="absolute inset-x-3 top-3 rounded-2xl p-3 text-white shadow-lg" style="background:${sc.isStandby ? '#1E293B' : isOver ? '#B91C1C' : ACCENTS[state.cust.accent].header};">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-10 h-10 rounded-xl bg-black/25 flex items-center justify-center font-black text-xl shrink-0">${sc.roundaboutExit ? `↻${sc.roundaboutExit}` : sc.maneuver === 'TURN_RIGHT' ? '↱' : '↑'}</div>
+                  <div class="min-w-0">
+                    <div class="font-black text-lg leading-tight tabular-nums">${sc.isStandby ? '--' : `${state.dist} m`} <span class="text-xs font-semibold opacity-90">• ${sc.turnText}</span></div>
+                    <div class="text-xs font-semibold truncate opacity-90">${sc.street}</div>
+                  </div>
+                </div>
+                <button type="button" data-gtab="watch" class="px-2 py-1 rounded-lg bg-black/25 text-xs font-bold whitespace-nowrap cursor-pointer">${kb.kb} KB</button>
+              </div>
+              ${hz && !sc.isStandby ? `<div class="mt-2 px-2.5 py-1 rounded-lg bg-red-600/95 text-xs font-bold">${hz.emoji} ${hz.title} ${hz.dist > 0 ? `• ${hz.dist}m` : ''}</div>` : ''}
+            </div>
+
+            <!-- Right Floating Actions: Report Incident + Recenter -->
+            <div class="absolute right-3 bottom-24 flex flex-col gap-2">
+              <button type="button" id="btnNavIncident" class="w-12 h-12 rounded-full bg-red-600 text-white shadow-lg border-2 border-white/80 text-lg cursor-pointer" title="Báo sự cố">🚨</button>
+              <button type="button" id="btnNavRecenter" class="w-12 h-12 rounded-full shadow-lg border text-base font-bold cursor-pointer" style="background:var(--app-card-elev); color:var(--app-fg); border-color:var(--app-border);" title="Về tâm xe">◎</button>
+            </div>
+
+            <!-- Speed Pill Left -->
+            <div class="absolute left-3 bottom-24 rounded-full px-3.5 py-2 shadow-lg border-2 flex items-baseline gap-1 font-black tabular-nums" style="background:var(--app-card-elev); border-color:${isOver ? '#ef4444' : '#10b981'};">
+              <span class="text-xl">${sc.isStandby ? '--' : state.speed}</span>
+              <span class="text-xs font-semibold opacity-70">/${state.limit}</span>
+            </div>
+
+            <!-- 3-Column Gnavi Trip Summary Bottom Strip -->
+            <div class="p-3 border-t space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
+              <div class="grid grid-cols-3 text-center text-xs">
+                <div><div class="font-black text-base text-emerald-500">${sc.remMin}</div><div style="color:var(--app-muted);">Còn lại</div></div>
+                <div><div class="font-black text-base">${sc.remDist}</div><div style="color:var(--app-muted);">Quãng đường</div></div>
+                <div><div class="font-black text-base">${sc.eta}</div><div style="color:var(--app-muted);">Dự kiến</div></div>
+              </div>
+              <div class="h-1.5 rounded-full overflow-hidden" style="background:var(--app-surface);"><div class="h-full rounded-full bg-emerald-500" style="width:${sc.isStandby ? 8 : Math.min(95, Math.max(12, Math.round((1 - state.dist / 500) * 100)))}%"></div></div>
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span class="truncate" style="color:var(--app-muted);">Spotify • DUCK 25%</span>
+                <div class="flex gap-1.5">
+                  <button type="button" id="btnNavPlay" class="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-bold cursor-pointer">${state.isPlayingMusic ? '⏸' : '▶'}</button>
+                  <button type="button" id="btnNavGemini" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold cursor-pointer">🎙️ Gemini</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildWatchCustomizeHtml() {
+        const kb = estimateKbInfo();
+        const c = state.cust;
+        const toggleRow = (key, title, sub) => `
+          <button type="button" data-togglecust="${key}" class="w-full py-2 flex items-center justify-between gap-3 text-left border-t cursor-pointer" style="border-color:var(--app-border);">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold">${title}</div>
+              <div class="text-xs truncate" style="color:var(--app-muted);">${sub}</div>
+            </div>
+            <span class="w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 transition-all" style="background:${c[key] ? '#10b981' : '#475569'}; justify-content:${c[key] ? 'flex-end' : 'flex-start'};">
+              <span class="w-5 h-5 rounded-full bg-white shadow block"></span>
+            </span>
+          </button>
+        `;
+        return `
+          <div class="flex-1 overflow-y-auto p-3 space-y-3">
+            <div>
+              <div class="text-sm font-black">Redmi Watch 5 Lite (410×502)</div>
+              <div class="text-xs" style="color:var(--app-muted);">SiFli SF32LB523 • 1.96" AMOLED • 5-GNSS</div>
+            </div>
+
+            <!-- Connection Card -->
+            <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span> Đã kết nối • Pin 82%</span>
+                <span style="color:var(--app-muted);">HFP + BLE</span>
+              </div>
+              <button type="button" id="btnTestConn" class="w-full py-2 rounded-xl text-xs font-bold text-white cursor-pointer" style="background:${ACCENTS[c.accent].header};">Test connection (Gửi Map ${kb.kb} KB + Thẻ)</button>
+            </div>
+
+            <!-- KB Compression Engine Card -->
+            <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-accent);">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-black">Nén khung bản đồ theo KB (.bin v3)</span>
+                <span class="text-emerald-500 font-bold">CRC32 OK</span>
+              </div>
+              <div class="space-y-1.5">
+                ${Object.entries(COMPRESS_PRESETS).map(([k, p]) => `
+                  <button type="button" data-comp="${k}" class="w-full px-3 py-2 rounded-xl border flex items-center justify-between text-xs cursor-pointer" style="background:${c.compression === k ? 'var(--app-accent-soft)' : 'var(--app-surface)'}; border-color:${c.compression === k ? 'var(--app-accent)' : 'var(--app-border)'};">
+                    <span class="font-bold">${p.label}</span>
+                    <span class="font-mono font-semibold">${p.kbRange}</span>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="text-xs tabular-nums" style="color:var(--app-muted);">
+                RGBA 804 KB → v2 206 KB → <strong class="text-emerald-500">v3 ${kb.kb} KB (-${kb.saved}%)</strong> • Tuyến vector: <strong>1.8 KB</strong>
+              </div>
+            </div>
+
+            <!-- Customize Screen Controls -->
+            <div class="rounded-2xl p-3 border space-y-2.5" style="background:var(--app-card); border-color:var(--app-border);">
+              <div class="text-xs font-black">Tùy chỉnh màn hình đồng hồ</div>
+              <div class="grid grid-cols-2 gap-1.5 text-xs">
+                <button type="button" data-dmode="map" class="py-2 rounded-xl font-bold border cursor-pointer" style="background:${c.displayMode === 'map' ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${c.displayMode === 'map' ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">Bản đồ 410×502</button>
+                <button type="button" data-dmode="text" class="py-2 rounded-xl font-bold border cursor-pointer" style="background:${c.displayMode === 'text' ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${c.displayMode === 'text' ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">Chữ &amp; mũi tên lớn</button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                ${Object.entries(ACCENTS).map(([k, a]) => `<button type="button" data-accent="${k}" class="py-1.5 rounded-xl font-bold border cursor-pointer" style="background:${c.accent === k ? a.header : 'var(--app-surface)'}; color:${c.accent === k ? '#fff' : 'var(--app-fg)'}; border-color:var(--app-border);">${a.label.replace('Xanh ', '').replace('Vàng ', '')}</button>`).join('')}
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                ${[['auto', 'Zoom Tự động'], ['close', 'Gần ngã tư'], ['wide', 'Toàn cảnh']].map(([k, l]) => `<button type="button" data-zoom="${k}" class="py-1.5 rounded-xl font-semibold border cursor-pointer" style="background:${c.zoom === k ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${c.zoom === k ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${l}</button>`).join('')}
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 text-xs">
+                ${[[0.9, 'Chữ nhỏ'], [1.0, 'Chữ chuẩn'], [1.15, 'Chữ lớn']].map(([v, l]) => `<button type="button" data-fscale="${v}" class="py-1.5 rounded-xl font-semibold border cursor-pointer" style="background:${c.fontScale === v ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${c.fontScale === v ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${l}</button>`).join('')}
+              </div>
+              <label class="block text-xs space-y-1">
+                <div class="flex justify-between"><span>Độ sáng xem trước</span><strong>${c.brightness}%</strong></div>
+                <input id="custBrightSlider" type="range" min="40" max="100" value="${c.brightness}" class="w-full accent-[var(--primary)]" />
+              </label>
+              <div class="space-y-1">
+                <div class="text-xs font-semibold">Rung báo trước ngã rẽ</div>
+                <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+                  ${[50, 100, 200, 300, 500].map((m) => `<button type="button" data-vib="${m}" class="px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer" style="background:${c.vibrateMeters === m ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${c.vibrateMeters === m ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${m}m</button>`).join('')}
+                </div>
+              </div>
+              <div>
+                ${toggleRow('showClock', 'Giờ hiện tại', 'Góc phải trên thẻ dẫn đường')}
+                ${toggleRow('showSpeed', 'Tốc độ GPS & biển giới hạn', 'Vòng đỏ VN & cảnh báo quá tốc')}
+                ${toggleRow('showEta', 'Thời gian dự kiến (ETA)', '3 cột: Còn lại • Quãng • Dự kiến')}
+                ${toggleRow('showCamera', 'Cảnh báo Camera / Waze', 'Dải đỏ phạt nguội, CSGT, sự cố')}
+                ${toggleRow('batterySaver', 'Tiết kiệm pin AMOLED đen', 'Tắt lưới đô thị nền khi chạy đêm')}
+                ${toggleRow('raiseWrist', 'Đưa cổ tay xem dẫn đường', 'Đánh thức thông báo khi sắp rẽ')}
+                ${toggleRow('callBridge', 'Báo người gọi Zalo/Messenger', 'Tùy chọn • Không ghi âm')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function buildSettingsHtml() {
+        const docBad = blockedDoctorCount();
+        if (state.settingsSub === 'doctor') {
+          const okCount = state.doctorChecks.filter((c) => c.ok).length;
+          return `
+            <div class="flex-1 overflow-y-auto p-3 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <button type="button" data-ssub="hub" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color:var(--app-border); background:var(--app-card);">← Cài đặt</button>
+                <span class="text-xs font-black">Permission Doctor (${okCount}/${state.doctorChecks.length})</span>
+                <button type="button" id="btnCopyJson" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer" style="background:var(--app-accent-soft); color:var(--app-accent);">Copy JSON</button>
+              </div>
+              ${state.doctorToast ? `<div class="text-xs font-bold text-emerald-500">${state.doctorToast}</div>` : ''}
+              ${state.doctorChecks.map((c) => `
+                <div class="rounded-xl p-2.5 border flex items-center justify-between gap-2 text-xs" style="background:var(--app-card); border-color:var(--app-border);">
+                  <span class="font-semibold"><span style="color:${c.ok ? '#10b981' : '#ef4444'};">●</span> ${c.title}</span>
+                  <button type="button" data-tcheck="${c.id}" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer" style="background:${c.ok ? 'rgba(16,185,129,0.16)' : '#dc2626'}; color:${c.ok ? '#10b981' : '#fff'};">${c.ok ? 'OK' : 'Bật'}</button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+        if (state.settingsSub === 'lab') {
+          const kb = estimateKbInfo();
+          return `
+            <div class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between">
+                <button type="button" data-ssub="hub" class="px-2.5 py-1.5 rounded-xl border font-semibold cursor-pointer" style="border-color:var(--app-border); background:var(--app-card);">← Cài đặt</button>
+                <span class="font-black">USB Bench Lab • .bin v3</span>
+                <span class="text-emerald-500 font-bold">CRC OK</span>
+              </div>
+              <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
+                <div class="font-bold">5 Transport Drivers • ${kb.kb} KB</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  ${TRANSPORTS.map((t) => `<button type="button" data-tr="${t.id}" class="p-2 rounded-xl border text-left cursor-pointer" style="background:${state.transportId === t.id ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${state.transportId === t.id ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);"><div class="font-bold truncate">${t.label}</div><div class="opacity-80 truncate">${t.cap}</div></button>`).join('')}
+                </div>
+              </div>
+              <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
+                <div class="font-bold">BT HFP SCO • dBFS Meter • *999</div>
+                <div class="flex items-end gap-1 h-8 px-2 py-1 rounded-lg" style="background:var(--app-surface);">
+                  ${[28, 46, 72, 92, 64, 40, 24].map((h) => `<div class="flex-1 rounded-sm bg-cyan-400" style="height:${h}%"></div>`).join('')}
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" id="btnLabSco" class="px-3 py-1.5 rounded-lg font-semibold cursor-pointer" style="background:var(--app-accent-soft); color:var(--app-accent);">Loopback 3s</button>
+                  <button type="button" id="btnLab999" class="px-3 py-1.5 rounded-lg border font-semibold cursor-pointer" style="border-color:var(--app-border);">Dry-run *999</button>
+                </div>
+              </div>
+              <div class="rounded-2xl p-3 border space-y-1" style="background:var(--app-card); border-color:var(--app-border);">
+                <div class="font-bold">Console Log</div>
+                <div class="font-mono space-y-1 max-h-32 overflow-y-auto p-2 rounded-xl" style="background:var(--app-surface); color:var(--app-muted);">
+                  ${state.logs.map((l) => `<div>${l}</div>`).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+        const kb = estimateKbInfo();
+        return `
+          <div class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+            <div class="text-sm font-black">Cài đặt &amp; Chẩn đoán</div>
+            <button type="button" data-ssub="doctor" class="w-full rounded-2xl p-3 border flex items-center justify-between text-left cursor-pointer" style="background:var(--app-card); border-color:var(--app-border);">
+              <div><div class="font-bold text-sm">Permission Doctor</div><div style="color:var(--app-muted);">10 kiểm tra quyền HyperOS / Mi Fitness</div></div>
+              <span class="px-2 py-0.5 rounded-lg font-bold" style="background:${docBad ? 'rgba(220,38,38,0.16)' : 'rgba(16,185,129,0.16)'}; color:${docBad ? '#ef4444' : '#10b981'};">${docBad ? `${docBad} lỗi` : 'OK'}</span>
+            </button>
+            <button type="button" data-ssub="lab" class="w-full rounded-2xl p-3 border flex items-center justify-between text-left cursor-pointer" style="background:var(--app-card); border-color:var(--app-border);">
+              <div><div class="font-bold text-sm">USB Bench Lab</div><div style="color:var(--app-muted);">5 transport, .bin v3 KB, SCO *999, console</div></div>
+              <span class="font-bold" style="color:var(--app-accent);">Mở Lab</span>
+            </button>
+            <button type="button" data-gtab="watch" class="w-full rounded-2xl p-3 border flex items-center justify-between text-left cursor-pointer" style="background:var(--app-card); border-color:var(--app-border);">
+              <div><div class="font-bold text-sm">Tùy chỉnh Redmi Watch 5 Lite</div><div style="color:var(--app-muted);">410×502 • Nén KB: ${kb.kb} KB (-${kb.saved}%)</div></div>
+              <span class="font-bold text-emerald-500">RW5L</span>
+            </button>
+            <div class="rounded-2xl p-3 border space-y-1.5" style="background:var(--app-card); border-color:var(--app-border);">
+              <div class="font-bold">Lịch sử hành trình GNSS / .GPX</div>
+              ${state.tracks.map((t) => `<div class="flex justify-between py-1 border-t" style="border-color:var(--app-border);"><span>${t.title}</span><span style="color:var(--app-muted);">${t.dist} • max ${t.max}</span></div>`).join('')}
+            </div>
+          </div>
+        `;
+      }
+
       function updateWatchChrome() {
         const sc = curScenario();
+        const hz = activeHazard();
         const isLand = state.rot === 90 || state.rot === 270;
-        const crownLabel = { 0: 'Núm phải', 90: 'Núm trên', 180: 'Núm trái', 270: 'Núm dưới' }[state.rot];
-        document.getElementById('watchMetaLabel').textContent =
-          `1.96" AMOLED • ${isLand ? '502×410' : '410×502'} • ${state.rot}° (${crownLabel})`;
+        const crownLbl = { 0: 'Núm phải', 90: 'Núm trên', 180: 'Núm trái', 270: 'Núm dưới' }[state.rot];
+        document.getElementById('watchMetaLabel').textContent = `${isLand ? '502×410' : '410×502'} • ${state.rot}° (${crownLbl}) • ${ACCENTS[state.cust.accent].label}`;
         document.getElementById('watchZoomBadge').textContent = `${computeZoom(state.dist, sc).toFixed(2)}x`;
 
-        // Resize watch viewport aspect ratio authentically (card/music always 0° portrait)
+        const kb = estimateKbInfo();
+        document.getElementById('heroKbPill').textContent = `${kb.kb} KB (-${kb.saved}%)`;
+        document.getElementById('heroKbBar').style.width = `${kb.pctWidth}%`;
+        document.getElementById('heroKbDetail').textContent = `RGBA ${kb.rawKb} KB → v2 ${kb.v2Kb} KB`;
+
         const vp = document.getElementById('watchScreenViewport');
         const crown = document.getElementById('watchCrown');
         const effLand = state.watchTab === 'map' && isLand;
         vp.style.width = effLand ? '284px' : '226px';
         vp.style.height = effLand ? '232px' : '276px';
-
-        // Move metallic crown to match rotation
         crown.style.cssText = 'position:absolute; background:rgba(160,174,192,0.92); border-radius:4px; transition:all 180ms ease;';
-        if (state.watchTab !== 'map' || state.rot === 0) {
-          crown.style.cssText += 'right:-7px; top:38%; width:7px; height:40px;';
-        } else if (state.rot === 90) {
-          crown.style.cssText += 'top:-7px; left:42%; height:7px; width:40px;';
-        } else if (state.rot === 180) {
-          crown.style.cssText += 'left:-7px; top:38%; width:7px; height:40px;';
-        } else {
-          crown.style.cssText += 'bottom:-7px; left:42%; height:7px; width:40px;';
-        }
+        if (state.watchTab !== 'map' || state.rot === 0) crown.style.cssText += 'right:-7px; top:38%; width:7px; height:40px;';
+        else if (state.rot === 90) crown.style.cssText += 'top:-7px; left:42%; height:7px; width:40px;';
+        else if (state.rot === 180) crown.style.cssText += 'left:-7px; top:38%; width:7px; height:40px;';
+        else crown.style.cssText += 'bottom:-7px; left:42%; height:7px; width:40px;';
 
-        // Toggle visible watch surface
         document.getElementById('watchHeroCanvas').classList.toggle('hidden', state.watchTab !== 'map');
         document.getElementById('watchCardView').classList.toggle('hidden', state.watchTab !== 'card');
         document.getElementById('watchMusicView').classList.toggle('hidden', state.watchTab !== 'music');
 
-        // Honest 0° WYSIWYG HyperOS Card (matches ChromaticGnaviNotificationRenderer)
         const arrow = sc.roundaboutExit ? '↻' : sc.maneuver === 'TURN_RIGHT' ? '↱' : sc.maneuver === 'SLIGHT_RIGHT' ? '↗' : '↑';
-        const isOver = !sc.isStandby && state.speed > state.limit;
-        const hTitle = sc.isStandby
-          ? '• Sẵn sàng dẫn đường'
-          : sc.hazard && state.scenarioId === 'right_cam'
-            ? `🚨${sc.hazard.emoji} ${sc.hazard.title} • ${sc.hazard.dist}m`
-            : isOver
-              ? `🚨 QUÁ TỐC ĐỘ! ${state.speed}/${state.limit} km/h`
-              : `${arrow} ${state.dist}m • ${sc.turnText}`;
-        document.getElementById('watchHyperOsTitle').textContent = hTitle;
-
-        const bodyLines = [];
-        if (sc.isStandby) {
-          bodyLines.push('Chưa có chuyến đi đang mở');
-          bodyLines.push('Mở Google Maps hoặc Waze Mod');
-        } else if (sc.hazard && state.scenarioId === 'right_cam') {
-          bodyLines.push(`${arrow} ${state.dist}m • ${sc.street}`);
-          bodyLines.push(isOver ? `⚡ ${state.speed}/${state.limit} km/h — GIẢM GA!` : `${state.speed}/${state.limit} km/h • An toàn`);
-          bodyLines.push(`${sc.remMin} • ${sc.eta} [${sc.source}]`);
-        } else {
-          bodyLines.push(sc.street);
-          if (sc.lanes.length > 0) {
-            bodyLines.push(`Làn: ${sc.lanes.map((l) => l.rec ? `[${l.dir}]` : '·').join(' | ')}`);
-          }
-          bodyLines.push(`${state.speed}/${state.limit} km/h • ${sc.remMin} • ${sc.eta}`);
-          bodyLines.push(`Còn lại: ${sc.remDist} [${sc.source}]`);
-        }
-        document.getElementById('watchHyperOsBody').innerHTML = bodyLines
-          .map((l) => `<div>${l}</div>`)
-          .join('');
-
-        // Music HUD text (matches WatchMusicHudFormatter)
-        document.getElementById('watchMusicTitle').textContent = sc.isStandby
-          ? `Sẵn sàng • Giới hạn ${state.limit}`
-          : sc.hazard
-            ? `${sc.hazard.emoji} ${sc.hazard.title} • ${arrow} ${state.dist}m`
-            : `${arrow} ${state.dist}m • ${sc.street}`;
+        document.getElementById('watchHyperOsTitle').textContent = sc.isStandby ? '• Sẵn sàng dẫn đường' : hz ? `${hz.emoji} ${hz.title} ${hz.dist > 0 ? `• ${hz.dist}m` : ''}` : `${arrow} ${state.dist}m • ${sc.turnText}`;
+        const lines = sc.isStandby
+          ? ['Chưa có chuyến đi đang mở', 'Mở Google Maps hoặc Waze Mod']
+          : [sc.street, `${state.speed}/${state.limit} km/h • ${sc.remMin} • ${sc.eta}`, `Còn lại: ${sc.remDist} [${sc.source}]`];
+        document.getElementById('watchHyperOsBody').innerHTML = lines.map((l) => `<div>${l}</div>`).join('');
+        document.getElementById('watchMusicTitle').textContent = hz && !sc.isStandby ? `${hz.emoji} ${hz.title} • ${arrow} ${state.dist}m` : `${arrow} ${state.dist}m • ${sc.street}`;
         document.getElementById('watchMusicSubtitle').textContent = `${state.speed}/${state.limit} km/h • ${state.isPlayingMusic ? 'Spotify' : 'Tạm dừng'}`;
         document.getElementById('btnWatchPlay').textContent = state.isPlayingMusic ? '⏸' : '▶';
 
-        // Fullscreen Watch dialog sizing
         const fsVp = document.getElementById('fsViewport');
         fsVp.style.width = isLand ? '360px' : '296px';
         fsVp.style.height = isLand ? '294px' : '362px';
-        document.getElementById('dlgWatchFsMeta').textContent =
-          `Redmi Watch 5 Lite • ${isLand ? '502×410' : '410×502'} • Xoay ${state.rot}° (${crownLabel})`;
+        document.getElementById('dlgWatchFsMeta').textContent = `Redmi Watch 5 Lite • ${isLand ? '502×410' : '410×502'} • Xoay ${state.rot}° • ${kb.kb} KB`;
       }
 
-      // ---------- SIMULATED APP SCREENS (Cockpit / Doctor / Lab) ----------
-      function buildManeuverBannerHtml(sc, compact = false) {
-        const isOver = !sc.isStandby && state.speed > state.limit;
-        const bg = sc.isStandby ? '#1E293B' : isOver ? '#B91C1C' : 'var(--app-maneuver-bg)';
-        const pct = Math.round(computeTurnProgress(sc.isStandby ? null : state.dist) * 100);
-        const distTxt = sc.isStandby ? '--' : sc.isArrival ? '0 m' : sc.isFreeDrive ? 'Radar' : `${state.dist} m`;
-        const lanesHtml = sc.lanes.length
-          ? `<div class="flex items-center gap-1 mt-1.5">${sc.lanes.map((l) => `<span class="px-1.5 py-0.5 rounded text-xs font-bold" style="background:${l.rec ? '#fff' : 'rgba(255,255,255,0.22)'}; color:${l.rec ? '#0E6245' : '#fff'};">${l.dir}</span>`).join('')}</div>`
-          : '';
-        return `
-          <div class="rounded-2xl ${compact ? 'p-2.5' : 'p-3'} text-white shadow-sm" style="background:${bg};">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-10 h-10 rounded-xl flex items-center justify-center font-black text-xl shrink-0" style="background:var(--app-pill-bg);">
-                  ${sc.roundaboutExit ? `↻${sc.roundaboutExit}` : sc.maneuver === 'TURN_RIGHT' ? '↱' : sc.maneuver === 'SLIGHT_RIGHT' ? '↗' : sc.isArrival ? '🏁' : '↑'}
-                </div>
-                <div class="min-w-0">
-                  <div class="font-black text-lg leading-tight tabular-nums">${distTxt} <span class="text-xs font-semibold opacity-85">• ${sc.turnText}</span></div>
-                  <div class="text-xs font-semibold truncate" style="color:var(--app-maneuver-sub);">${sc.street}</div>
-                </div>
-              </div>
-              <div class="text-right shrink-0">
-                <div class="text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg" style="background:var(--app-pill-bg);">${sc.remMin}</div>
-                <div class="text-xs opacity-85 mt-0.5">${sc.eta}</div>
-              </div>
-            </div>
-            ${lanesHtml}
-            ${!sc.isStandby && !sc.isFreeDrive ? `<div class="mt-2 h-1.5 w-full rounded-full overflow-hidden" style="background:rgba(255,255,255,0.22);"><div class="h-full rounded-full bg-cyan-300 transition-all" style="width:${pct}%"></div></div>` : ''}
-          </div>
-        `;
-      }
-
-      function buildDoctorScreenHtml() {
-        const total = state.doctorChecks.length;
-        const passed = state.doctorChecks.filter((c) => c.ok).length;
-        const pct = Math.round((passed / total) * 100);
-        const mandatory = state.doctorChecks.filter((c) => c.mandatory);
-        const optional = state.doctorChecks.filter((c) => !c.mandatory);
-        const renderItem = (c) => `
-          <div class="rounded-xl p-2.5 border flex items-center justify-between gap-2" style="background:var(--app-card); border-color:var(--app-border);">
-            <div class="min-w-0">
-              <div class="text-xs font-bold flex items-center gap-1.5">
-                <span style="color:${c.ok ? '#10b981' : '#ef4444'};">${c.ok ? '●' : '●'}</span>
-                <span class="truncate">${c.title}</span>
-              </div>
-              <div class="text-xs truncate" style="color:var(--app-muted);">${c.desc}</div>
-            </div>
-            <button type="button" data-togglecheck="${c.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold shrink-0 cursor-pointer" style="background:${c.ok ? 'rgba(16,185,129,0.16)' : '#dc2626'}; color:${c.ok ? '#10b981' : '#fff'};">
-              ${c.ok ? 'OK' : 'Bật'}
-            </button>
-          </div>
-        `;
-        return `
-          <div class="p-3 space-y-3 overflow-y-auto flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <button type="button" data-gotohud="1" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color:var(--app-border); background:var(--app-card);">← HUD</button>
-                <h3 class="text-sm font-bold">Permission Doctor (${passed}/${total})</h3>
-              </div>
-              <button type="button" id="btnCopyDoctorJson" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer" style="background:var(--app-accent-soft); color:var(--app-accent);">Copy JSON</button>
-            </div>
-            <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
-              <div class="flex justify-between text-xs font-semibold">
-                <span>Độ sẵn sàng thiết bị</span>
-                <span class="tabular-nums">${pct}%</span>
-              </div>
-              <div class="h-2 rounded-full overflow-hidden" style="background:var(--app-surface);">
-                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
-              </div>
-              <div class="flex flex-wrap gap-1.5 text-xs">
-                <span class="px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,0.16); color:#10b981;">com.wazemod</span>
-                <span class="px-2 py-0.5 rounded-full" style="background:rgba(34,211,238,0.16); color:var(--app-accent);">com.wynauto.wyn</span>
-                <button type="button" id="btnDoctorTestCard" class="px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-semibold cursor-pointer">Bắn thẻ test gọn</button>
-              </div>
-              ${state.doctorToast ? `<div class="text-xs font-semibold text-emerald-500">${state.doctorToast}</div>` : ''}
-            </div>
-            <div class="space-y-1.5">
-              <div class="text-xs font-bold uppercase tracking-wide" style="color:var(--app-muted);">Bắt buộc (${mandatory.filter((x) => x.ok).length}/${mandatory.length})</div>
-              <div class="grid grid-cols-1 ${state.form === 'tablet' ? 'sm:grid-cols-2' : ''} gap-2">${mandatory.map(renderItem).join('')}</div>
-            </div>
-            <div class="space-y-1.5">
-              <div class="text-xs font-bold uppercase tracking-wide" style="color:var(--app-muted);">Tùy chọn (${optional.filter((x) => x.ok).length}/${optional.length})</div>
-              <div class="grid grid-cols-1 ${state.form === 'tablet' ? 'sm:grid-cols-2' : ''} gap-2">${optional.map(renderItem).join('')}</div>
-            </div>
-          </div>
-        `;
-      }
-
-      function buildLabScreenHtml() {
-        const transportBtns = TRANSPORTS.map((t) => {
-          const active = state.transportId === t.id;
-          return `<button type="button" data-transport="${t.id}" class="p-2 rounded-xl border text-left text-xs cursor-pointer" style="background:${active ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${active ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">
-            <div class="font-bold truncate">${t.label}</div>
-            <div class="opacity-80 truncate">${t.cap}</div>
-          </button>`;
-        }).join('');
-
-        return `
-          <div class="p-3 space-y-3 overflow-y-auto flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <button type="button" data-gotohud="1" class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer" style="border-color:var(--app-border); background:var(--app-card);">← HUD</button>
-                <h3 class="text-sm font-bold">USB Bench Lab</h3>
-              </div>
-              <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:rgba(16,185,129,0.16); color:#10b981;">CRC32 OK</span>
-            </div>
-
-            <!-- Section 1: Promoted Watch Map 410x502 / .bin 3652 -->
-            <div class="rounded-2xl p-3 border space-y-2.5" style="background:var(--app-card); border-color:var(--app-border);">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-bold">1. Watch Map 410×502 • .bin 3652 • 5 Transports</span>
-                <button type="button" id="btnLabToggleRaw" class="px-2 py-1 rounded-lg text-xs border cursor-pointer" style="border-color:var(--app-border); background:var(--app-surface);">
-                  ${state.labRawView ? 'Xem thô .bin (0°)' : 'Xem upright'}
-                </button>
-              </div>
-              <div class="flex flex-wrap items-center gap-3">
-                <canvas id="labMiniWatchCanvas" width="410" height="502" class="rounded-2xl border border-white/20 bg-black" style="width:${state.labRawView ? 110 : (state.rot === 90 || state.rot === 270 ? 136 : 110)}px; height:${state.labRawView ? 135 : (state.rot === 90 || state.rot === 270 ? 110 : 135)}px;"></canvas>
-                <div class="flex-1 min-w-[140px] space-y-2 text-xs">
-                  <div class="font-mono" style="color:var(--app-muted);">Magic: RW5L • DeviceType: 3652<br/>Header: 22 bytes • 240 colors</div>
-                  <button type="button" id="btnLabExportBin" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold cursor-pointer">Xuất PNG + .bin 3652</button>
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-1.5">${transportBtns}</div>
-            </div>
-
-            <!-- Section 2: Scenarios & Replay -->
-            <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
-              <div class="text-xs font-bold">2. Kịch bản Việt Nam &amp; Route Replay</div>
-              <div class="flex flex-wrap gap-1.5">
-                ${Object.values(SCENARIOS).map((s) => `<button type="button" data-scenario="${s.id}" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer" style="background:${state.scenarioId === s.id ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${state.scenarioId === s.id ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${s.label}</button>`).join('')}
-              </div>
-            </div>
-
-            <!-- Section 3: Audio / HFP SCO -->
-            <div class="rounded-2xl p-3 border space-y-2" style="background:var(--app-card); border-color:var(--app-border);">
-              <div class="text-xs font-bold">3. BT HFP SCO • dBFS Meter • *999</div>
-              <div class="flex items-end gap-1 h-8 px-2 py-1 rounded-lg" style="background:var(--app-surface);">
-                ${[28, 42, 68, 92, 60, 38, 22].map((h) => `<div class="flex-1 rounded-sm bg-cyan-400" style="height:${state.geminiOpen ? Math.min(100, h + 12) : h}%"></div>`).join('')}
-              </div>
-              <div class="flex flex-wrap gap-2 text-xs">
-                <button type="button" id="btnLabLoopback" class="px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer" style="background:var(--app-accent-soft); color:var(--app-accent);">Loopback 3s</button>
-                <button type="button" id="btnLabStar999" class="px-2.5 py-1.5 rounded-lg border font-semibold cursor-pointer" style="border-color:var(--app-border);">Dry-run *999</button>
-              </div>
-            </div>
-
-            <!-- Section 4: Collapsed Legacy Fallback -->
-            <details class="rounded-2xl p-3 border text-xs" style="background:var(--app-card); border-color:var(--app-border);">
-              <summary class="font-bold cursor-pointer">4. Tùy chọn tương thích cũ (Đã thu gọn)</summary>
-              <div class="pt-2 space-y-1" style="color:var(--app-muted);">
-                <div>• Không dùng lưới emoji vuông cũ (đã chuyển hẳn sang 410×502 + thẻ gọn 3–4 dòng).</div>
-                <div>• Fallback font HyperOS tự thay glyph rẽ bằng bộ mũi tên chuẩn.</div>
-              </div>
-            </details>
-
-            <!-- Section 5: Live Console Log -->
-            <div class="rounded-2xl p-3 border space-y-1.5" style="background:var(--app-card); border-color:var(--app-border);">
-              <div class="text-xs font-bold">5. Console Log Trực Tiếp</div>
-              <div class="font-mono text-xs space-y-1 max-h-36 overflow-y-auto p-2 rounded-xl" style="background:var(--app-surface); color:var(--app-muted);">
-                ${state.logs.map((l) => `<div>${l}</div>`).join('')}
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      function buildCockpitPortraitHtml(sc) {
-        const isOver = !sc.isStandby && state.speed > state.limit;
-        if (state.mapFullscreen) {
-          return `
-            <div class="relative flex-1 min-h-[680px] flex flex-col">
-              <div class="absolute inset-x-3 top-3 z-20">${buildManeuverBannerHtml(sc, true)}</div>
-              <canvas id="phoneMapCanvas" class="w-full flex-1 block"></canvas>
-              <div class="absolute right-3 bottom-20 z-20 flex flex-col gap-2">
-                <button type="button" id="btnRecenterMap" class="w-11 h-11 rounded-full shadow font-bold text-sm cursor-pointer border" style="background:var(--app-card-elev); color:var(--app-fg); border-color:var(--app-border);" title="Về tâm xe">◎</button>
-                <button type="button" id="btnToggleMapFs" class="px-3 h-11 rounded-full shadow font-semibold text-xs cursor-pointer bg-emerald-600 text-white">Thu gọn</button>
-              </div>
-              <div class="p-2.5 flex items-center justify-between border-t" style="background:var(--app-card); border-color:var(--app-border);">
-                <div class="flex items-center gap-2">
-                  <div class="w-11 h-11 rounded-full flex items-center justify-center font-black text-base tabular-nums" style="border:3px solid ${isOver ? '#ef4444' : '#10b981'};">${sc.isStandby ? '--' : state.speed}</div>
-                  <div class="text-xs">
-                    <div class="font-bold">Giới hạn ${state.limit} km/h</div>
-                    <div style="color:var(--app-muted);">${sc.remMin} • ${sc.eta}</div>
-                  </div>
-                </div>
-                <button type="button" id="btnPortraitGemini" class="w-11 h-11 rounded-full bg-indigo-600 text-white font-bold cursor-pointer">🎙️</button>
-              </div>
-            </div>
-          `;
-        }
-
-        const lowerContent = (() => {
-          if (state.portraitTab === 'watch') {
-            return `
-              <div class="flex flex-col items-center gap-2.5 py-2">
-                <div class="w-full flex items-center justify-between text-xs px-1">
-                  <span class="font-bold">Bản đồ đồng hồ 410×502 (${state.rot}°)</span>
-                  <button type="button" id="btnMiniOpenFs" class="font-semibold cursor-pointer" style="color:var(--app-accent);">⤢ Phóng to</button>
-                </div>
-                <canvas id="portraitWatchMiniCanvas" width="410" height="502" class="rounded-[24px] border-2 border-slate-500/50 bg-black shadow-lg" style="width:${state.rot === 90 || state.rot === 270 ? 210 : 162}px; height:${state.rot === 90 || state.rot === 270 ? 172 : 198}px;"></canvas>
-                <div class="flex gap-1.5 w-full">
-                  ${[0, 90, 180, 270].map((r) => `<button type="button" data-rot="${r}" class="seg-rot flex-1 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer" style="background:${state.rot === r ? 'var(--app-chip-on-bg)' : 'var(--app-surface)'}; color:${state.rot === r ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'}; border-color:var(--app-border);">${r}°</button>`).join('')}
-                </div>
-              </div>
-            `;
-          }
-          if (state.portraitTab === 'turn') {
-            return `
-              <div class="space-y-2.5 py-1">
-                ${buildManeuverBannerHtml(sc, false)}
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                  <div class="rounded-xl p-2.5 border" style="background:var(--app-card); border-color:var(--app-border);">
-                    <div style="color:var(--app-muted);">Tốc độ GPS</div>
-                    <div class="font-black text-xl tabular-nums" style="color:${isOver ? '#ef4444' : 'var(--app-fg)'};">${sc.isStandby ? '--' : state.speed} <span class="text-xs font-medium">km/h</span></div>
-                  </div>
-                  <div class="rounded-xl p-2.5 border cursor-pointer" id="btnCardSpeedLimit" style="background:var(--app-card); border-color:var(--app-border);">
-                    <div style="color:var(--app-muted);">Giới hạn (chạm đổi)</div>
-                    <div class="font-black text-xl tabular-nums">${state.limit} <span class="text-xs font-medium">km/h</span></div>
-                  </div>
-                </div>
-                ${sc.hazard ? `<div class="rounded-xl px-3 py-2 text-xs font-bold text-white bg-red-600">${sc.hazard.emoji} ${sc.hazard.title} ${sc.hazard.dist > 0 ? `• ${sc.hazard.dist} m` : ''}</div>` : ''}
-              </div>
-            `;
-          }
-          return `
-            <div class="space-y-2.5 py-1">
-              <div class="rounded-2xl p-2.5 border flex items-center justify-between gap-2" style="background:var(--app-card); border-color:var(--app-border);">
-                <div class="min-w-0">
-                  <div class="text-xs font-bold truncate">Spotify • Đêm Sài Gòn</div>
-                  <div class="text-xs" style="color:var(--app-muted);">DUCK 25% khi Gemini nói</div>
-                </div>
-                <div class="flex gap-1">
-                  <button type="button" class="w-10 h-10 rounded-full border text-xs cursor-pointer" style="border-color:var(--app-border);" id="btnMediaPrev">⏮</button>
-                  <button type="button" class="w-10 h-10 rounded-full text-xs font-bold cursor-pointer bg-cyan-400 text-slate-950" id="btnMediaPlay">${state.isPlayingMusic ? '⏸' : '▶'}</button>
-                  <button type="button" class="w-10 h-10 rounded-full border text-xs cursor-pointer" style="border-color:var(--app-border);" id="btnMediaNext">⏭</button>
-                </div>
-              </div>
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="font-bold">Điểm đến nhanh</span>
-                  <button type="button" id="btnAddPlace" class="font-semibold cursor-pointer" style="color:var(--app-accent);">+ Thêm</button>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  ${state.savedPlaces.map((p) => `
-                    <div class="inline-flex items-center rounded-xl border text-xs overflow-hidden" style="background:var(--app-card); border-color:var(--app-border);">
-                      <button type="button" data-navplace="${p.title}" class="px-2.5 py-1.5 font-semibold cursor-pointer">${p.emoji} ${p.title}</button>
-                      <button type="button" data-delplace="${p.id}" class="w-8 h-8 flex items-center justify-center border-l cursor-pointer hover:text-red-500" style="border-color:var(--app-border);" aria-label="Xóa ${p.title}">✕</button>
-                    </div>
-                  `).join('')}
-                </div>
-              </div>
-              <div class="space-y-1">
-                <div class="text-xs font-bold">Lịch sử hành trình GNSS / .GPX</div>
-                ${state.tracks.map((t) => `<div class="rounded-xl px-2.5 py-1.5 border text-xs flex justify-between" style="background:var(--app-card); border-color:var(--app-border);"><span>${t.title}</span><span style="color:var(--app-muted);">${t.dist} • max ${t.max}</span></div>`).join('')}
-              </div>
-            </div>
-          `;
-        })();
-
-        const docBad = blockedDoctorCount();
-        return `
-          <!-- Top Bar -->
-          <div class="px-3 py-2 flex items-center justify-between gap-2 border-b text-xs" style="background:var(--app-card); border-color:var(--app-border);">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span class="font-bold truncate">${sc.isStandby ? 'Đã nối • Sẵn sàng' : 'Đang dẫn đường'}</span>
-            </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" data-screen="doctor" class="px-2 py-1 rounded-lg border font-semibold cursor-pointer relative" style="border-color:var(--app-border);">🩺${docBad ? `<span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">${docBad}</span>` : ''}</button>
-              <button type="button" data-screen="lab" class="px-2 py-1 rounded-lg border font-semibold cursor-pointer" style="border-color:var(--app-border);">🧪</button>
-              <button type="button" id="btnAppThemeToggle" class="px-2 py-1 rounded-lg border font-semibold cursor-pointer" style="border-color:var(--app-border);">${state.appTheme === 'night' ? '🌙' : '☀'}</button>
-            </div>
-          </div>
-
-          <!-- Top 50%: Live MapLibre-style Map -->
-          <div class="relative h-[300px] shrink-0">
-            <canvas id="phoneMapCanvas" class="w-full h-full block"></canvas>
-            ${sc.isStandby ? `
-              <div class="absolute inset-x-3 top-3 rounded-2xl px-3 py-2 border flex items-center justify-between gap-2 text-xs shadow" style="background:var(--app-card-elev); border-color:var(--app-border);">
-                <span class="font-bold">Sẵn sàng dẫn đường</span>
-                <button type="button" data-scenario="right_cam" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Xem Demo</button>
-              </div>
-            ` : `<div class="absolute inset-x-3 top-3">${buildManeuverBannerHtml(sc, true)}</div>`}
-            <div class="absolute right-2.5 bottom-3 flex flex-col gap-1.5">
-              <button type="button" id="btnRecenterMap" class="w-10 h-10 rounded-full shadow font-bold text-sm border cursor-pointer" style="background:var(--app-card-elev); color:var(--app-fg); border-color:var(--app-border);" title="Về tâm xe">◎</button>
-              <button type="button" id="btnToggleMapFs" class="w-10 h-10 rounded-full shadow font-bold text-xs border cursor-pointer" style="background:var(--app-card-elev); color:var(--app-fg); border-color:var(--app-border);" title="Phóng to bản đồ">⤢</button>
-            </div>
-            <div class="absolute left-2.5 bottom-3 rounded-full px-3 py-1 shadow flex items-center gap-1.5 border text-xs font-black tabular-nums" style="background:var(--app-card-elev); border-color:${isOver ? '#ef4444' : '#10b981'};">
-              <span>${sc.isStandby ? '--' : state.speed}</span>
-              <span class="font-normal opacity-70">/ ${state.limit}</span>
-            </div>
-          </div>
-
-          <!-- Bottom 50%: 3-Tab Panel defaulting to Watch Map -->
-          <div class="flex-1 flex flex-col min-h-0 px-3 pt-2 pb-2" style="background:var(--app-surface);">
-            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl border text-xs mb-2" style="background:var(--app-card); border-color:var(--app-border);">
-              <button type="button" data-ptab="watch" class="py-1.5 rounded-lg font-semibold cursor-pointer" style="background:${state.portraitTab === 'watch' ? 'var(--app-chip-on-bg)' : 'transparent'}; color:${state.portraitTab === 'watch' ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'};">Map Đồng hồ</button>
-              <button type="button" data-ptab="turn" class="py-1.5 rounded-lg font-semibold cursor-pointer" style="background:${state.portraitTab === 'turn' ? 'var(--app-chip-on-bg)' : 'transparent'}; color:${state.portraitTab === 'turn' ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'};">Chỉ dẫn</button>
-              <button type="button" data-ptab="more" class="py-1.5 rounded-lg font-semibold cursor-pointer" style="background:${state.portraitTab === 'more' ? 'var(--app-chip-on-bg)' : 'transparent'}; color:${state.portraitTab === 'more' ? 'var(--app-chip-on-fg)' : 'var(--app-fg)'};">Nhạc &amp; Nơi</button>
-            </div>
-            <div class="flex-1 overflow-y-auto">${lowerContent}</div>
-          </div>
-
-          <!-- Bottom Dock -->
-          <div class="px-3 py-2 border-t flex items-center justify-between gap-2" style="background:var(--app-card); border-color:var(--app-border);">
-            <button type="button" data-ptab="watch" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer" style="background:${state.portraitTab === 'watch' ? 'var(--app-accent-soft)' : 'transparent'}; color:var(--app-fg);">⌚ Map</button>
-            <button type="button" id="btnPortraitGemini" class="px-4 py-2 rounded-full bg-indigo-600 text-white text-xs font-bold shadow cursor-pointer">🎙️ Gemini</button>
-            <button type="button" data-screen="lab" class="px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">🧪 Lab</button>
-          </div>
-        `;
-      }
-
-      function buildCockpitLandscapeHtml(sc) {
-        const isOver = !sc.isStandby && state.speed > state.limit;
-        const docBad = blockedDoctorCount();
-        const isTablet = state.form === 'tablet';
-        return `
-          <div class="flex flex-1" style="min-height:${isTablet ? 580 : 410}px;">
-            <!-- CoolwalkNavRail -->
-            <nav class="w-16 shrink-0 border-r py-3 flex flex-col items-center justify-between" style="background:var(--app-card); border-color:var(--app-border);" aria-label="Coolwalk Rail">
-              <div class="flex flex-col items-center gap-2">
-                <button type="button" data-screen="cockpit" class="w-11 h-11 rounded-2xl font-bold text-base cursor-pointer" style="background:var(--app-accent-soft); color:var(--app-accent);" title="Map">🗺</button>
-                <button type="button" id="btnRailGemini" class="w-11 h-11 rounded-2xl bg-indigo-600 text-white font-bold text-base cursor-pointer" title="Wrist Gemini">🎙</button>
-                <button type="button" data-screen="doctor" class="relative w-11 h-11 rounded-2xl border font-bold text-base cursor-pointer" style="border-color:var(--app-border);" title="Permission Doctor">
-                  🩺${docBad ? `<span class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-xs font-bold flex items-center justify-center">${docBad}</span>` : ''}
-                </button>
-                <button type="button" data-screen="lab" class="w-11 h-11 rounded-2xl border font-bold text-base cursor-pointer" style="border-color:var(--app-border);" title="Mở Lab">🧪</button>
-              </div>
-              <div class="flex flex-col items-center gap-2">
-                <button type="button" id="btnAppThemeToggle" class="w-11 h-11 rounded-2xl border text-base cursor-pointer" style="border-color:var(--app-border);" title="Đổi nền">${state.appTheme === 'night' ? '🌙' : '☀'}</button>
-                <button type="button" id="btnRailOrient" class="w-11 h-11 rounded-2xl border text-xs font-bold cursor-pointer" style="border-color:var(--app-border);" title="Xoay máy">↻</button>
-              </div>
-            </nav>
-
-            <!-- Center Map Pane -->
-            <div class="relative flex-1 min-w-[200px]">
-              <canvas id="phoneMapCanvas" class="w-full h-full block"></canvas>
-              <div class="absolute inset-x-3 top-3">${buildManeuverBannerHtml(sc, true)}</div>
-              <button type="button" id="btnRecenterMap" class="absolute right-3 bottom-3 w-11 h-11 rounded-full shadow font-bold text-base border cursor-pointer" style="background:var(--app-card-elev); color:var(--app-fg); border-color:var(--app-border);" title="Về tâm xe">◎</button>
-              <div class="absolute left-3 bottom-3 rounded-2xl px-3.5 py-2 shadow border flex items-center gap-2" style="background:var(--app-card-elev); border-color:${isOver ? '#ef4444' : '#10b981'};">
-                <span class="speed-big font-black tabular-nums leading-none">${sc.isStandby ? '--' : state.speed}</span>
-                <div class="text-xs leading-tight">
-                  <div class="font-bold">km/h</div>
-                  <div style="color:var(--app-muted);">GH ${state.limit}</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Right Coolwalk Telemetry & Watch Twin Pane -->
-            <aside class="${isTablet ? 'w-[300px]' : 'w-[240px]'} shrink-0 border-l p-3 flex flex-col gap-2.5 overflow-y-auto" style="background:var(--app-surface); border-color:var(--app-border);">
-              <div class="rounded-2xl p-2.5 border flex flex-col items-center gap-2" style="background:var(--app-card); border-color:var(--app-border);">
-                <div class="w-full flex items-center justify-between text-xs">
-                  <span class="font-bold">Map Đồng hồ (${state.rot}°)</span>
-                  <button type="button" id="btnMiniOpenFs" class="font-semibold cursor-pointer" style="color:var(--app-accent);">⤢</button>
-                </div>
-                <canvas id="portraitWatchMiniCanvas" width="410" height="502" class="rounded-[20px] border border-slate-500/50 bg-black" style="width:${state.rot === 90 || state.rot === 270 ? 175 : 138}px; height:${state.rot === 90 || state.rot === 270 ? 143 : 168}px;"></canvas>
-              </div>
-              <div class="rounded-2xl p-2.5 border space-y-1.5" style="background:var(--app-card); border-color:var(--app-border);">
-                <div class="flex justify-between text-xs font-bold">
-                  <span>Điểm đến nhanh</span>
-                  <button type="button" id="btnAddPlace" class="cursor-pointer" style="color:var(--app-accent);">+ Thêm</button>
-                </div>
-                <div class="flex flex-wrap gap-1">
-                  ${state.savedPlaces.map((p) => `<button type="button" data-navplace="${p.title}" class="px-2 py-1 rounded-lg border text-xs font-semibold cursor-pointer" style="background:var(--app-surface); border-color:var(--app-border);">${p.emoji} ${p.title}</button>`).join('')}
-                </div>
-              </div>
-              <div class="rounded-2xl p-2.5 border flex items-center justify-between gap-2 text-xs" style="background:var(--app-card); border-color:var(--app-border);">
-                <div class="truncate"><span class="font-bold">Spotify</span> • DUCK 25%</div>
-                <button type="button" id="btnMediaPlay" class="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-bold cursor-pointer">${state.isPlayingMusic ? '⏸' : '▶'}</button>
-              </div>
-            </aside>
-          </div>
-        `;
+      function drawAllCanvases() {
+        renderWatchCanvas(document.getElementById('watchHeroCanvas'));
+        renderWatchCanvas(document.getElementById('watchFsCanvas'));
+        renderPhoneMap(document.getElementById('phoneMapCanvas'));
       }
 
       function renderApp() {
         const shell = document.getElementById('deviceShell');
         shell.classList.toggle('sim-surface-night', state.appTheme === 'night');
         shell.classList.toggle('sim-surface-day', state.appTheme === 'day');
+        shell.style.maxWidth = state.form === 'tablet' ? '920px' : state.form === 'landscape' ? '740px' : '420px';
+        shell.style.minHeight = state.form === 'landscape' ? '520px' : '700px';
 
-        const isLand = state.form === 'landscape';
-        const isTab = state.form === 'tablet';
-        shell.style.maxWidth = isTab ? '960px' : isLand ? '780px' : '420px';
-        shell.style.minHeight = isTab ? '580px' : isLand ? '410px' : '680px';
-
-        document.getElementById('deviceStageLabel').textContent =
-          `Android App • ${isTab ? 'Tablet Coolwalk' : isLand ? 'Phone Landscape' : 'Phone Portrait'} (${state.screen === 'cockpit' ? 'Coolwalk HUD' : state.screen === 'doctor' ? 'Permission Doctor' : 'USB Bench Lab'})`;
-
-        const sc = curScenario();
-        const isOver = !sc.isStandby && state.speed > state.limit;
+        const tabNames = { home: 'Khám phá', navigate: 'Dẫn đường', watch: 'Đồng hồ RW5L', settings: 'Cài đặt' };
+        document.getElementById('deviceStageLabel').textContent = `G Navigation App • ${state.form === 'tablet' ? 'Tablet' : state.form === 'landscape' ? 'Phone Ngang' : 'Phone Dọc'} • ${tabNames[state.gTab]}`;
+        const isOver = !curScenario().isStandby && state.speed > state.limit;
         document.getElementById('overspeedOverlay').classList.toggle('hidden', !isOver);
 
-        const root = document.getElementById('appRoot');
-        if (state.screen === 'doctor') {
-          root.innerHTML = buildDoctorScreenHtml();
-        } else if (state.screen === 'lab') {
-          root.innerHTML = buildLabScreenHtml();
-        } else if (isLand || isTab) {
-          root.innerHTML = buildCockpitLandscapeHtml(sc);
-        } else {
-          root.innerHTML = buildCockpitPortraitHtml(sc);
-        }
+        const docBad = blockedDoctorCount();
+        const badge = document.getElementById('navDoctorBadge');
+        badge.textContent = String(docBad);
+        badge.classList.toggle('hidden', docBad === 0);
 
-        // Bind newly rendered app controls
-        bindDynamicAppListeners();
+        document.querySelectorAll('.gnav-btn').forEach((b) => {
+          const on = b.dataset.gtab === state.gTab;
+          b.style.background = on ? 'var(--app-chip-on-bg)' : 'transparent';
+          b.style.color = on ? 'var(--app-chip-on-fg)' : 'var(--app-fg)';
+        });
+
+        const root = document.getElementById('appRoot');
+        root.innerHTML = state.gTab === 'home' ? buildHomeHtml()
+          : state.gTab === 'navigate' ? buildNavigateHtml()
+            : state.gTab === 'watch' ? buildWatchCustomizeHtml()
+              : buildSettingsHtml();
+
+        // Bind dynamic listeners
+        root.querySelectorAll('[data-gtab]').forEach((b) => b.onclick = () => { state.gTab = b.dataset.gtab; state.settingsSub = 'hub'; syncAll(); });
+        root.querySelectorAll('[data-ssub]').forEach((b) => b.onclick = () => { state.settingsSub = b.dataset.ssub; renderApp(); });
+        root.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { state.travelMode = b.dataset.mode; showFeedback(`Phương tiện: ${state.travelMode}`); renderApp(); });
+        root.querySelectorAll('[data-poi]').forEach((b) => b.onclick = () => { state.searchQuery = b.dataset.poi; state.gTab = 'navigate'; showFeedback(`Tìm nhanh: ${b.dataset.poi} (${state.travelMode})`); syncAll(); });
+        root.querySelectorAll('[data-navplace]').forEach((b) => b.onclick = () => { state.gTab = 'navigate'; showFeedback(`Mở tuyến → ${b.dataset.navplace}`); syncAll(); });
+        root.querySelectorAll('[data-delplace]').forEach((b) => b.onclick = () => { state.savedPlaces = state.savedPlaces.filter((p) => p.id !== Number(b.dataset.delplace)); renderApp(); });
+        root.querySelectorAll('[data-comp]').forEach((b) => b.onclick = () => { state.cust.compression = b.dataset.comp; showFeedback(`Đổi nén KB: ${COMPRESS_PRESETS[b.dataset.comp].label} (${estimateKbInfo().kb} KB)`); syncAll(); });
+        root.querySelectorAll('[data-dmode]').forEach((b) => b.onclick = () => { state.cust.displayMode = b.dataset.dmode; showFeedback(`Chế độ hiển thị: ${b.dataset.dmode === 'map' ? 'Bản đồ 410×502' : 'Chữ & mũi tên lớn'}`); syncAll(); });
+        root.querySelectorAll('[data-accent]').forEach((b) => b.onclick = () => { state.cust.accent = b.dataset.accent; syncAll(); });
+        root.querySelectorAll('[data-zoom]').forEach((b) => b.onclick = () => { state.cust.zoom = b.dataset.zoom; syncAll(); });
+        root.querySelectorAll('[data-fscale]').forEach((b) => b.onclick = () => { state.cust.fontScale = Number(b.dataset.fscale); syncAll(); });
+        root.querySelectorAll('[data-vib]').forEach((b) => b.onclick = () => { state.cust.vibrateMeters = Number(b.dataset.vib); showFeedback(`Rung báo trước ngã rẽ: ${b.dataset.vib}m`); renderApp(); });
+        root.querySelectorAll('[data-togglecust]').forEach((b) => b.onclick = () => { const k = b.dataset.togglecust; state.cust[k] = !state.cust[k]; syncAll(); });
+        root.querySelectorAll('[data-tcheck]').forEach((b) => b.onclick = () => { const it = state.doctorChecks.find((x) => x.id === b.dataset.tcheck); if (it) { it.ok = !it.ok; renderApp(); } });
+        root.querySelectorAll('[data-tr]').forEach((b) => b.onclick = () => { state.transportId = b.dataset.tr; showFeedback(`Transport: ${b.dataset.tr}`); renderApp(); });
+
+        const q = (id) => root.querySelector(`#${id}`);
+        if (q('btnHomeGo')) q('btnHomeGo').onclick = () => { state.searchQuery = q('homeSearchInput')?.value || ''; state.gTab = 'navigate'; showFeedback(`Dẫn đường ${state.travelMode} → ${state.searchQuery || 'Võ Văn Kiệt'}`); syncAll(); };
+        if (q('btnAddPlace')) q('btnAddPlace').onclick = () => openModal('dlgAddPlace');
+        if (q('btnNavIncident')) q('btnNavIncident').onclick = () => openModal('dlgIncident');
+        if (q('btnNavRecenter')) q('btnNavRecenter').onclick = () => { state.isFollowing = true; addLog('Recenter về tâm xe'); drawAllCanvases(); };
+        if (q('btnNavPlay')) q('btnNavPlay').onclick = () => { state.isPlayingMusic = !state.isPlayingMusic; syncAll(); };
+        if (q('btnNavGemini')) q('btnNavGemini').onclick = () => toggleGemini(true);
+        if (q('btnTestConn')) q('btnTestConn').onclick = () => showFeedback(`Test OK • Map ${estimateKbInfo().kb} KB + thẻ Mi Fitness (114ms)`);
+        if (q('custBrightSlider')) q('custBrightSlider').oninput = (e) => { state.cust.brightness = Number(e.target.value); updateWatchChrome(); drawAllCanvases(); };
+        if (q('btnCopyJson')) q('btnCopyJson').onclick = () => { state.doctorToast = 'Đã copy JSON chẩn đoán vào clipboard'; renderApp(); setTimeout(() => { state.doctorToast = ''; if (state.settingsSub === 'doctor') renderApp(); }, 3000); };
+        if (q('btnLabSco')) q('btnLabSco').onclick = () => { toggleGemini(true); showFeedback('BT HFP SCO Loopback 3s: -18 dBFS OK'); };
+        if (q('btnLab999')) q('btnLab999').onclick = () => { toggleGemini(true); showFeedback('CallRedirection *999 -> 0ms OK'); };
+
         drawAllCanvases();
       }
 
-      function bindDynamicAppListeners() {
-        const root = document.getElementById('appRoot');
-        root.querySelectorAll('[data-gotohud]').forEach((b) => b.onclick = () => { state.screen = 'cockpit'; syncAll(); });
-        root.querySelectorAll('[data-screen]').forEach((b) => b.onclick = () => { state.screen = b.dataset.screen; syncAll(); });
-        root.querySelectorAll('[data-ptab]').forEach((b) => b.onclick = () => { state.portraitTab = b.dataset.ptab; renderApp(); });
-        root.querySelectorAll('[data-rot]').forEach((b) => b.onclick = () => { state.rot = Number(b.dataset.rot); syncAll(); });
-        root.querySelectorAll('[data-scenario]').forEach((b) => b.onclick = () => applyScenario(b.dataset.scenario));
-        root.querySelectorAll('[data-transport]').forEach((b) => b.onclick = () => {
-          state.transportId = b.dataset.transport;
-          showWatchFeedback(`Đã chọn transport: ${TRANSPORTS.find((x) => x.id === state.transportId)?.label}`);
-          renderApp();
+      function syncTopStyles() {
+        const mark = (sel, fn) => document.querySelectorAll(sel).forEach((el) => {
+          const on = fn(el);
+          el.style.background = on ? 'var(--primary)' : 'transparent';
+          el.style.color = on ? 'var(--primary-foreground)' : 'var(--foreground)';
+          el.style.borderColor = on ? 'var(--primary)' : 'var(--border)';
         });
-        root.querySelectorAll('[data-togglecheck]').forEach((b) => b.onclick = () => {
-          const item = state.doctorChecks.find((c) => c.id === b.dataset.togglecheck);
-          if (item) { item.ok = !item.ok; addLog(`Doctor [${item.title}] -> ${item.ok ? 'OK' : 'BLOCKED'}`); renderApp(); }
-        });
-        root.querySelectorAll('[data-navplace]').forEach((b) => b.onclick = () => {
-          showWatchFeedback(`Mở Google Maps mode=l → ${b.dataset.navplace}`);
-        });
-        root.querySelectorAll('[data-delplace]').forEach((b) => b.onclick = () => {
-          const id = Number(b.dataset.delplace);
-          state.savedPlaces = state.savedPlaces.filter((p) => p.id !== id);
-          renderApp();
-        });
-
-        const byId = (id) => root.querySelector(`#${id}`);
-        if (byId('btnToggleMapFs')) byId('btnToggleMapFs').onclick = () => { state.mapFullscreen = !state.mapFullscreen; renderApp(); };
-        if (byId('btnRecenterMap')) byId('btnRecenterMap').onclick = () => { state.isFollowing = true; state.phonePanOffset = { x: 0, y: 0 }; addLog('Recenter về vị trí xe'); drawAllCanvases(); };
-        if (byId('btnAppThemeToggle')) byId('btnAppThemeToggle').onclick = () => { state.appTheme = state.appTheme === 'night' ? 'day' : 'night'; syncAll(); };
-        if (byId('btnMiniOpenFs')) byId('btnMiniOpenFs').onclick = () => openModal('dlgWatchFullscreen');
-        if (byId('btnPortraitGemini')) byId('btnPortraitGemini').onclick = () => toggleGemini(true);
-        if (byId('btnRailGemini')) byId('btnRailGemini').onclick = () => toggleGemini(true);
-        if (byId('btnRailOrient')) byId('btnRailOrient').onclick = () => openModal('dlgOrientation');
-        if (byId('btnCardSpeedLimit')) byId('btnCardSpeedLimit').onclick = () => openModal('dlgSpeedLimit');
-        if (byId('btnAddPlace')) byId('btnAddPlace').onclick = () => openModal('dlgAddPlace');
-        if (byId('btnMediaPlay')) byId('btnMediaPlay').onclick = () => { state.isPlayingMusic = !state.isPlayingMusic; syncAll(); };
-        if (byId('btnMediaPrev')) byId('btnMediaPrev').onclick = () => showWatchFeedback('⏮ Làm mới thẻ đồng hồ');
-        if (byId('btnMediaNext')) byId('btnMediaNext').onclick = () => showWatchFeedback('⏭ Chuyển bài (giữ nhạc nền)');
-
-        if (byId('btnCopyDoctorJson')) byId('btnCopyDoctorJson').onclick = () => {
-          state.doctorToast = 'Đã copy JSON chẩn đoán vào clipboard (3s)';
-          addLog('Copy Doctor JSON OK');
-          renderApp();
-          setTimeout(() => { state.doctorToast = ''; if (state.screen === 'doctor') renderApp(); }, 3000);
-        };
-        if (byId('btnDoctorTestCard')) byId('btnDoctorTestCard').onclick = () => {
-          state.doctorToast = 'Đã bắn thẻ test gọn sang Mi Fitness (118ms)';
-          showWatchFeedback('Đã bắn thẻ test gọn sang Mi Fitness (118ms)');
-          renderApp();
-        };
-        if (byId('btnLabToggleRaw')) byId('btnLabToggleRaw').onclick = () => { state.labRawView = !state.labRawView; renderApp(); };
-        if (byId('btnLabExportBin')) byId('btnLabExportBin').onclick = () => {
-          showWatchFeedback(`Đã xuất PNG + .bin 3652 (${state.rot}°) • CRC OK`);
-          renderApp();
-        };
-        if (byId('btnLabLoopback')) byId('btnLabLoopback').onclick = () => {
-          toggleGemini(true);
-          showWatchFeedback('BT HFP SCO Loopback 3s: mic -18 dBFS OK');
-        };
-        if (byId('btnLabStar999')) byId('btnLabStar999').onclick = () => {
-          toggleGemini(true);
-          showWatchFeedback('Dry-run CallRedirection *999 -> cancelCall() 0ms OK');
-        };
-      }
-
-      function toggleGemini(open) {
-        state.geminiOpen = open;
-        document.getElementById('geminiOverlay').classList.toggle('hidden', !open);
-        if (open) {
-          addLog('Wrist Gemini HFP SCO kích hoạt (AudioFocus DUCK 25%)');
-          renderGeminiBars();
-        }
-      }
-
-      function renderGeminiBars() {
-        const host = document.getElementById('geminiWaveBars');
-        if (!host) return;
-        host.innerHTML = [0.35, 0.72, 0.95, 1.0, 0.78, 0.56, 0.38]
-          .map((h, i) => `<div class="flex-1 rounded-full bg-cyan-400" style="height:${Math.round(h * 100)}%; animation: wavePulse ${0.55 + i * 0.08}s ease-in-out infinite;"></div>`)
-          .join('');
-      }
-
-      function applyScenario(id) {
-        const sc = SCENARIOS[id];
-        if (!sc) return;
-        state.scenarioId = id;
-        state.speed = sc.speed;
-        state.limit = sc.limit;
-        state.dist = sc.dist;
-        state.mapFullscreen = false;
-        showWatchFeedback(`Kịch bản: ${sc.label}`);
-        syncAll();
-      }
-
-      function drawAllCanvases() {
-        renderWatchMap(document.getElementById('watchHeroCanvas'));
-        renderWatchMap(document.getElementById('watchFsCanvas'));
-        renderWatchMap(document.getElementById('portraitWatchMiniCanvas'));
-        renderWatchMap(document.getElementById('labMiniWatchCanvas'), { rawMode: state.labRawView });
-        renderPhoneMapCanvas(document.getElementById('phoneMapCanvas'));
-      }
-
-      function syncSegmentedStyles() {
-        const mark = (selector, predicate) => {
-          document.querySelectorAll(selector).forEach((el) => {
-            const on = predicate(el);
-            el.style.background = on ? 'var(--primary)' : 'transparent';
-            el.style.color = on ? 'var(--primary-foreground)' : 'var(--foreground)';
-            el.style.borderColor = on ? 'var(--primary)' : 'var(--border)';
-          });
-        };
         mark('.seg-form', (el) => el.dataset.form === state.form);
-        mark('.seg-screen', (el) => el.dataset.screen === state.screen);
         mark('.seg-theme', (el) => el.dataset.theme === state.appTheme);
-        mark('.seg-scenario', (el) => el.dataset.scenario === state.scenarioId);
         mark('.seg-rot', (el) => Number(el.dataset.rot) === state.rot);
+        mark('.seg-scenario', (el) => el.dataset.scenario === state.scenarioId);
         mark('.seg-wtab', (el) => el.dataset.watchtab === state.watchTab);
         document.getElementById('speedSlider').value = state.speed;
         document.getElementById('speedReadout').textContent = `${state.speed} km/h`;
         document.getElementById('distSlider').value = state.dist;
         document.getElementById('distReadout').textContent = `${state.dist} m • ${computeZoom(state.dist, curScenario()).toFixed(2)}x`;
         document.getElementById('limitBtnVal').textContent = String(state.limit);
-        document.getElementById('chkQuant240').checked = state.quant240;
       }
 
-      function syncAll() {
-        syncSegmentedStyles();
-        updateWatchChrome();
-        renderApp();
-      }
-
-      function openModal(id) {
-        const dlg = document.getElementById(id);
-        if (dlg && !dlg.open) {
-          dlg.showModal();
-          if (id === 'dlgWatchFullscreen') drawAllCanvases();
+      function syncAll() { syncTopStyles(); updateWatchChrome(); renderApp(); }
+      function toggleGemini(open) {
+        state.geminiOpen = open;
+        document.getElementById('geminiOverlay').classList.toggle('hidden', !open);
+        if (open) {
+          document.getElementById('geminiWaveBars').innerHTML = [0.35, 0.72, 0.95, 1, 0.76, 0.54, 0.36]
+            .map((h, i) => `<div class="flex-1 rounded-full bg-cyan-400" style="height:${Math.round(h * 100)}%; animation:wavePulse ${0.55 + i * 0.08}s ease-in-out infinite;"></div>`).join('');
         }
       }
+      function openModal(id) {
+        const d = document.getElementById(id);
+        if (d && !d.open) { d.showModal(); if (id === 'dlgWatchFullscreen') drawAllCanvases(); }
+      }
+      function applyScenario(id) {
+        const sc = SCENARIOS[id]; if (!sc) return;
+        state.scenarioId = id; state.speed = sc.speed; state.limit = sc.limit; state.dist = sc.dist; state.reportedHazard = null;
+        showFeedback(`Kịch bản: ${sc.label}`); syncAll();
+      }
 
-      // Build VN speed limit preset buttons inside dialog
-      const speedGrid = document.getElementById('speedPresetGrid');
+      // Speed Preset Dialog buttons
+      const grid = document.getElementById('speedPresetGrid');
       [40, 50, 60, 70, 80, 90, 100, 120].forEach((lim) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = 'w-14 h-14 mx-auto rounded-full bg-white text-slate-950 font-black text-base border-[5px] border-red-600 cursor-pointer hover:scale-105 transition';
+        b.className = 'w-14 h-14 mx-auto rounded-full bg-white text-slate-950 font-black text-base border-[5px] border-red-600 cursor-pointer';
         b.textContent = String(lim);
-        b.onclick = () => {
-          state.limit = lim;
-          showWatchFeedback(`Đã đổi giới hạn tốc độ: ${lim} km/h`);
-          document.getElementById('dlgSpeedLimit').close();
-          syncAll();
-        };
-        speedGrid.appendChild(b);
+        b.onclick = () => { state.limit = lim; document.getElementById('dlgSpeedLimit').close(); showFeedback(`Giới hạn tốc độ: ${lim} km/h`); syncAll(); };
+        grid.appendChild(b);
       });
 
-      // Top Control Listeners
-      document.querySelectorAll('.seg-form').forEach((b) => b.onclick = () => { state.form = b.dataset.form; state.mapFullscreen = false; syncAll(); });
-      document.querySelectorAll('.seg-screen').forEach((b) => b.onclick = () => { state.screen = b.dataset.screen; syncAll(); });
+      // Top & Modal listeners
+      document.querySelectorAll('.seg-form').forEach((b) => b.onclick = () => { state.form = b.dataset.form; syncAll(); });
       document.querySelectorAll('.seg-theme').forEach((b) => b.onclick = () => { state.appTheme = b.dataset.theme; syncAll(); });
+      document.querySelectorAll('.seg-rot').forEach((b) => b.onclick = () => { state.rot = Number(b.dataset.rot); showFeedback(`Xoay đồng hồ ${state.rot}°`); syncAll(); });
       document.querySelectorAll('.seg-scenario').forEach((b) => b.onclick = () => applyScenario(b.dataset.scenario));
-      document.querySelectorAll('.seg-rot').forEach((b) => b.onclick = () => { state.rot = Number(b.dataset.rot); showWatchFeedback(`Đã xoay đồng hồ ${state.rot}°`); syncAll(); });
       document.querySelectorAll('.seg-wtab').forEach((b) => b.onclick = () => { state.watchTab = b.dataset.watchtab; syncAll(); });
+      document.querySelectorAll('.gnav-btn').forEach((b) => b.onclick = () => { state.gTab = b.dataset.gtab; state.settingsSub = 'hub'; syncAll(); });
+      document.querySelectorAll('.inc-btn').forEach((b) => b.onclick = () => {
+        const inc = INCIDENTS[b.dataset.inc];
+        if (inc) {
+          state.reportedHazard = { ...inc };
+          document.getElementById('dlgIncident').close();
+          showFeedback(`Đã báo ${inc.emoji} ${inc.title} lên Phone & Watch!`);
+          syncAll();
+        }
+      });
+      document.querySelectorAll('.orient-opt').forEach((b) => b.onclick = () => { state.form = b.dataset.phoneorient; document.getElementById('dlgOrientation').close(); syncAll(); });
 
       document.getElementById('speedSlider').oninput = (e) => { state.speed = Number(e.target.value); syncAll(); };
       document.getElementById('distSlider').oninput = (e) => { state.dist = Number(e.target.value); syncAll(); };
-      document.getElementById('chkQuant240').onchange = (e) => { state.quant240 = e.target.checked; drawAllCanvases(); };
-
       document.getElementById('btnToggleRide').onclick = () => {
         state.rideRunning = !state.rideRunning;
         document.getElementById('btnToggleRide').textContent = state.rideRunning ? '⏸ Tạm dừng' : '▶ Chạy mô phỏng';
         if (state.rideRunning && state.scenarioId === 'standby') applyScenario('right_cam');
-        addLog(state.rideRunning ? 'Bắt đầu mô phỏng di chuyển' : 'Tạm dừng mô phỏng');
       };
-
       document.getElementById('btnControlsToggle').onclick = (e) => {
-        const panel = document.getElementById('simControlsPanel');
-        const hidden = panel.classList.toggle('hidden');
+        const hidden = document.getElementById('simControlsPanel').classList.toggle('hidden');
         e.currentTarget.setAttribute('aria-expanded', String(!hidden));
       };
-
+      document.getElementById('btnOpenIncidentTop').onclick = () => openModal('dlgIncident');
       document.getElementById('btnTriggerGeminiTop').onclick = () => toggleGemini(true);
       document.getElementById('btnCloseGemini').onclick = () => toggleGemini(false);
-      document.getElementById('btnGeminiNavAction').onclick = () => {
-        toggleGemini(false);
-        showWatchFeedback('Đã mở dẫn đường cây xăng Petrolimex (mode=l)');
-      };
-
+      document.getElementById('btnGeminiNavAction').onclick = () => { toggleGemini(false); state.gTab = 'navigate'; showFeedback('Mở dẫn đường cây xăng (mode=l)'); syncAll(); };
       document.getElementById('btnOpenWatchFullscreen').onclick = () => openModal('dlgWatchFullscreen');
       document.getElementById('btnOpenSpeedModal').onclick = () => openModal('dlgSpeedLimit');
       document.getElementById('btnOpenOrientModal').onclick = () => openModal('dlgOrientation');
-
-      document.getElementById('btnPushMap').onclick = () => showWatchFeedback(`Đã xuất Map ${state.rot === 90 || state.rot === 270 ? '502×410' : '410×502'} • PNG 48KB • .bin3652 CRC OK`);
-      document.getElementById('btnPushCard').onclick = () => showWatchFeedback('Đã bắn thẻ HyperOS gọn (không lưới vuông) • 112ms');
-
-      document.getElementById('btnWatchPrev').onclick = () => showWatchFeedback('⏮ Làm mới thẻ đồng hồ (0 TTS)');
+      document.getElementById('btnPushMap').onclick = () => showFeedback(`Đã xuất .bin v3 ${estimateKbInfo().kb} KB (-${estimateKbInfo().saved}%) • CRC OK`);
+      document.getElementById('btnPushCard').onclick = () => showFeedback('Đã bắn thẻ HyperOS gọn (0° • 112ms)');
+      document.getElementById('btnFsExportBin').onclick = () => showFeedback(`Xuất PNG + .bin v3 (${estimateKbInfo().kb} KB) OK`);
+      document.getElementById('btnWatchPrev').onclick = () => showFeedback('⏮ Làm mới thẻ đồng hồ (0 TTS)');
       document.getElementById('btnWatchPlay').onclick = () => { state.isPlayingMusic = !state.isPlayingMusic; syncAll(); };
-      document.getElementById('btnWatchNext').onclick = () => showWatchFeedback('⏭ Chuyển bài tiếp theo');
-      document.getElementById('btnWatchDoubleNext').onclick = () => {
-        toggleGemini(true);
-        showWatchFeedback('⏭⏭ Double-tap <=600ms kích hoạt Wrist Gemini');
-      };
+      document.getElementById('btnWatchNext').onclick = () => showFeedback('⏭ Chuyển bài');
+      document.getElementById('btnWatchDoubleNext').onclick = () => { toggleGemini(true); showFeedback('⏭⏭ Double-tap gọi Wrist Gemini'); };
 
-      document.getElementById('btnFsToggleTheme').onclick = () => { state.appTheme = state.appTheme === 'night' ? 'day' : 'night'; syncAll(); };
-      document.getElementById('btnFsExportBin').onclick = () => showWatchFeedback(`Đã xuất PNG + .bin 3652 (${state.rot}°) • CRC OK`);
-
-      document.querySelectorAll('.orient-opt').forEach((b) => b.onclick = () => {
-        state.phoneOrientLabel = b.dataset.phoneorient;
-        if (state.phoneOrientLabel.includes('90°') || state.phoneOrientLabel.includes('270°')) {
-          state.form = 'landscape';
-        } else {
-          state.form = 'portrait';
-        }
-        document.getElementById('dlgOrientation').close();
-        showWatchFeedback(`Xoay máy: ${state.phoneOrientLabel}`);
-        syncAll();
-      });
-
-      document.getElementById('autoLockSlider').oninput = (e) => {
-        state.autoLockSpeed = Number(e.target.value);
-        document.getElementById('autoLockReadout').textContent = `${state.autoLockSpeed} km/h`;
-      };
-
-      // Add Saved Place form
       document.querySelectorAll('.emoji-pick').forEach((b) => b.onclick = () => {
         state.selectedEmoji = b.dataset.emoji;
         document.querySelectorAll('.emoji-pick').forEach((x) => x.style.borderColor = x === b ? 'var(--primary)' : 'var(--border)');
       });
       document.getElementById('btnCancelAddPlace').onclick = () => document.getElementById('dlgAddPlace').close();
       document.getElementById('btnCancelAddPlace2').onclick = () => document.getElementById('dlgAddPlace').close();
-      document.getElementById('formAddPlace').onsubmit = (e) => {
-        const title = document.getElementById('inputPlaceTitle').value.trim();
-        const query = document.getElementById('inputPlaceQuery').value.trim();
-        if (title && query) {
-          state.savedPlaces.push({ id: Date.now(), emoji: state.selectedEmoji, title, query });
+      document.getElementById('formAddPlace').onsubmit = () => {
+        const t = document.getElementById('inputPlaceTitle').value.trim();
+        const q = document.getElementById('inputPlaceQuery').value.trim();
+        if (t && q) {
+          state.savedPlaces.push({ id: Date.now(), emoji: state.selectedEmoji, title: t, query: q });
           document.getElementById('inputPlaceTitle').value = '';
           document.getElementById('inputPlaceQuery').value = '';
-          addLog(`Đã thêm điểm đến nhanh: ${state.selectedEmoji} ${title}`);
-          state.portraitTab = 'more';
+          addLog(`Thêm điểm đến: ${state.selectedEmoji} ${t}`);
           renderApp();
         }
       };
 
-      // Live Ride Loop
       setInterval(() => {
         if (!state.rideRunning) return;
         state.rideTick++;
         if (state.scenarioId !== 'standby' && state.scenarioId !== 'arrival') {
           state.dist = state.dist > 15 ? state.dist - 12 : 480;
         }
-        syncSegmentedStyles();
-        updateWatchChrome();
-        drawAllCanvases();
+        syncTopStyles(); updateWatchChrome(); drawAllCanvases();
       }, 450);
 
-      // Redraw on host theme switch & resize
       window.addEventListener('themechange', drawAllCanvases);
       window.addEventListener('resize', drawAllCanvases);
-
-      // Initial render
       syncAll();
     })();
   </script>

@@ -7,8 +7,10 @@ import com.redmiwatch.navcopilot.core.model.TacticalNavSnapshot
 import com.redmiwatch.navcopilot.core.model.WatchCardScenario
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import com.redmiwatch.navcopilot.core.model.WazeHazardBanner
+import com.redmiwatch.navcopilot.watchrender.layer2.CompactVectorRouteCodec
 import com.redmiwatch.navcopilot.watchrender.layer2.FloydSteinbergQuantizer
 import com.redmiwatch.navcopilot.watchrender.layer2.Gen2WatchfaceBinPackager
+import com.redmiwatch.navcopilot.watchrender.layer2.GeoPoint
 import com.redmiwatch.navcopilot.watchrender.layer2.GnaviWazeWatchRasterRenderer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -143,6 +145,93 @@ class Layer2RasterAndBin3652Test {
             assertEquals(410 * 502, rgba.pixels.size)
             assertEquals(0, (rgba.pixels[0] ushr 24) and 0xFF)
             assertEquals(0xFF, (rgba.pixels[251 * 410 + 205] ushr 24) and 0xFF)
+        }
+    }
+
+    @Test
+    fun compactKbBinCompresses410x502FrameIntoKilobytesAndRoundTrips() {
+        val rgba = renderer.renderSoftwarePreviewRgba(sampleSnapshot(), isNightMode = true)
+        listOf(
+            com.redmiwatch.navcopilot.core.model.WatchCompressionPreset.ULTRA_KB_16,
+            com.redmiwatch.navcopilot.core.model.WatchCompressionPreset.BALANCED_KB_32
+        ).forEach { preset ->
+            val packed = Gen2WatchfaceBinPackager.packCompactKbBin(rgba, preset, rotationDegrees = 0)
+            assertTrue("Expected CRC32 OK for $preset", packed.crc32Ok)
+            assertTrue(
+                "Expected $preset < 45 KB but was ${packed.compressedBytes} bytes",
+                packed.compressedBytes < 45 * 1024
+            )
+            assertTrue("Expected v2 legacy > 200 KB but was ${packed.legacyV2Bytes}", packed.legacyV2Bytes > 200 * 1024)
+            assertTrue("Expected significant KB savings for $preset: ${packed.savedPercentVsV2}%", packed.savedPercentVsV2 >= 75)
+
+            val header = Gen2WatchfaceBinPackager.parseAndVerifyCompactHeader(packed.bytes)
+            assertNotNull("Expected valid RW5L v3 header for $preset", header)
+            assertEquals(3, header!!.version)
+            assertEquals(3652, header.deviceType)
+
+            val decoded = Gen2WatchfaceBinPackager.decompressToIndexed(packed.bytes)
+            assertNotNull("Expected valid decompression for $preset", decoded)
+            val expected = FloydSteinbergQuantizer.quantizeFlat(rgba, preset.paletteColors)
+            assertEquals(expected.width, decoded!!.width)
+            assertEquals(expected.height, decoded.height)
+            assertTrue("Decoded palette indices mismatch for $preset", expected.indices.contentEquals(decoded.indices))
+        }
+    }
+
+    @Test
+    fun compactVectorRouteCodecEncodes300PointsUnder3KbAndRoundTrips() {
+        val points = (0 until 300).map { i ->
+            GeoPoint(10.7500 + i * 0.0005, 106.6600 + i * 0.0003 + kotlin.math.sin(i * 0.1) * 0.0004)
+        }
+        val maneuvers = (0 until 12).map { k ->
+            (k * 24) to if (k % 2 == 0) ManeuverType.TURN_RIGHT else ManeuverType.TURN_LEFT
+        }
+        val encoded = CompactVectorRouteCodec.encodeRouteToKb(points, maneuvers)
+        assertTrue("Expected encoded vector route < 3 KB, got ${encoded.size} bytes", encoded.size in 1 until 3072)
+
+        val decoded = CompactVectorRouteCodec.decodeRouteFromKb(encoded)
+        assertNotNull(decoded)
+        val (decPts, decMans) = decoded!!
+        assertEquals(300, decPts.size)
+        assertEquals(12, decMans.size)
+        for (i in points.indices) {
+            assertTrue(
+                "Lat drift at $i",
+                kotlin.math.abs(points[i].lat - decPts[i].lat) < 0.00002
+            )
+            assertTrue(
+                "Lng drift at $i",
+                kotlin.math.abs(points[i].lng - decPts[i].lng) < 0.00002
+            )
+        }
+        assertEquals(maneuvers, decMans)
+    }
+
+    @Test
+    fun textLargeArrowModeAndCustomizationRenderCleanlyAll4Rotations() {
+        WatchDisplayRotation.entries.forEach { rot ->
+            com.redmiwatch.navcopilot.core.model.WatchMapAccentStyle.entries.forEach { accent ->
+                val cust = com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization(
+                    displayMode = com.redmiwatch.navcopilot.core.model.WatchScreenDisplayMode.TEXT_LARGE_ARROW,
+                    accentStyle = accent,
+                    fontScale = com.redmiwatch.navcopilot.core.model.WatchFontScale.LARGE,
+                    batterySaverMode = true
+                )
+                val rgba = renderer.renderSoftwarePreviewRgba(
+                    snapshot = sampleSnapshot().copy(watchDisplayRotation = rot),
+                    isNightMode = true,
+                    customization = cust
+                )
+                assertEquals(410, rgba.width)
+                assertEquals(502, rgba.height)
+                assertEquals(0, (rgba.pixels[0] ushr 24) and 0xFF)
+                val packed = Gen2WatchfaceBinPackager.packCompactKbBin(
+                    rgba,
+                    com.redmiwatch.navcopilot.core.model.WatchCompressionPreset.ULTRA_KB_16,
+                    rot.degrees
+                )
+                assertTrue("Expected TEXT_LARGE_ARROW frame < 20 KB, got ${packed.compressedBytes}", packed.compressedBytes < 20 * 1024)
+            }
         }
     }
 }

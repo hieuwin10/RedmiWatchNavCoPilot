@@ -167,6 +167,10 @@ class NavCoPilotApplication :
         )
     }
 
+    @Volatile
+    var currentWatchCustomization: com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization =
+        com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization()
+
     val watchOutputEventConsumer: WatchOutputEventConsumer by lazy {
         WatchOutputEventConsumer(
             gatekeeper = gatekeeper,
@@ -191,7 +195,8 @@ class NavCoPilotApplication :
                 } else {
                     null
                 }
-            }
+            },
+            customizationProvider = { currentWatchCustomization }
         )
     }
 

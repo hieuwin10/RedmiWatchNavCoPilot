@@ -11,9 +11,15 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.redmiwatch.navcopilot.core.model.RadarSourcePreference
 import com.redmiwatch.navcopilot.core.model.TravelMode
+import com.redmiwatch.navcopilot.core.model.WatchCompressionPreset
+import com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import com.redmiwatch.navcopilot.core.model.WatchFontProfile
+import com.redmiwatch.navcopilot.core.model.WatchFontScale
+import com.redmiwatch.navcopilot.core.model.WatchMapAccentStyle
 import com.redmiwatch.navcopilot.core.model.WatchMapColorMode
+import com.redmiwatch.navcopilot.core.model.WatchScreenDisplayMode
+import com.redmiwatch.navcopilot.core.model.WatchZoomPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -56,6 +62,23 @@ class UserSettingsDataStore(private val context: Context) {
         private val KEY_FONT_ARROW_EMOJIS = booleanPreferencesKey("watch_font_arrow_emojis")
         private val KEY_FONT_COLOR_BLOCKS = booleanPreferencesKey("watch_font_color_blocks")
         private val KEY_FONT_BLOCKED_CPS = stringPreferencesKey("watch_font_blocked_codepoints")
+
+        // G Navigation WatchDisplayCustomization keys (Redmi Watch 5 Lite 410x502)
+        private val KEY_CUST_DISPLAY_MODE = stringPreferencesKey("watch_cust_display_mode")
+        private val KEY_CUST_COMPRESSION = stringPreferencesKey("watch_cust_compression_preset")
+        private val KEY_CUST_LOW_MEM_KB = booleanPreferencesKey("watch_cust_low_memory_kb")
+        private val KEY_CUST_FONT_SCALE = stringPreferencesKey("watch_cust_font_scale")
+        private val KEY_CUST_ZOOM_PRESET = stringPreferencesKey("watch_cust_zoom_preset")
+        private val KEY_CUST_ACCENT_STYLE = stringPreferencesKey("watch_cust_accent_style")
+        private val KEY_CUST_BRIGHTNESS = intPreferencesKey("watch_cust_brightness_pct")
+        private val KEY_CUST_VIBRATE_METERS = intPreferencesKey("watch_cust_vibrate_turn_m")
+        private val KEY_CUST_SHOW_SPEED = booleanPreferencesKey("watch_cust_show_speed")
+        private val KEY_CUST_SHOW_ETA = booleanPreferencesKey("watch_cust_show_eta")
+        private val KEY_CUST_SHOW_CLOCK = booleanPreferencesKey("watch_cust_show_clock")
+        private val KEY_CUST_SHOW_CAMERA = booleanPreferencesKey("watch_cust_show_camera")
+        private val KEY_CUST_BATTERY_SAVER = booleanPreferencesKey("watch_cust_battery_saver")
+        private val KEY_CUST_RAISE_WRIST = booleanPreferencesKey("watch_cust_raise_wrist")
+        private val KEY_CUST_CALL_BRIDGE = booleanPreferencesKey("watch_cust_call_bridge")
 
         const val DEFAULT_ORIENTATION_MODE = "AUTO_FULL_4WAY"
         const val DEFAULT_AUTO_LOCK_SPEED_KMH = 15
@@ -343,6 +366,51 @@ class UserSettingsDataStore(private val context: Context) {
             prefs[KEY_FONT_ARROW_EMOJIS] = profile.supportArrowEmojis
             prefs[KEY_FONT_COLOR_BLOCKS] = profile.supportColorBlockEmojis
             prefs[KEY_FONT_BLOCKED_CPS] = profile.blockedCodepoints.joinToString(",")
+        }
+    }
+
+    val watchDisplayCustomization: Flow<WatchDisplayCustomization> = context.navCoPilotDataStore.data.map { prefs ->
+        WatchDisplayCustomization(
+            displayMode = WatchScreenDisplayMode.entries.firstOrNull { it.name == prefs[KEY_CUST_DISPLAY_MODE] }
+                ?: WatchScreenDisplayMode.MAP_MINI_410X502,
+            compressionPreset = WatchCompressionPreset.entries.firstOrNull { it.name == prefs[KEY_CUST_COMPRESSION] }
+                ?: WatchCompressionPreset.BALANCED_KB_32,
+            lowMemoryKbMode = prefs[KEY_CUST_LOW_MEM_KB] ?: true,
+            fontScale = WatchFontScale.entries.firstOrNull { it.name == prefs[KEY_CUST_FONT_SCALE] }
+                ?: WatchFontScale.STANDARD,
+            zoomPreset = WatchZoomPreset.entries.firstOrNull { it.name == prefs[KEY_CUST_ZOOM_PRESET] }
+                ?: WatchZoomPreset.AUTO_DYNAMIC,
+            accentStyle = WatchMapAccentStyle.entries.firstOrNull { it.name == prefs[KEY_CUST_ACCENT_STYLE] }
+                ?: WatchMapAccentStyle.GNAVI_EMERALD,
+            brightnessPercent = (prefs[KEY_CUST_BRIGHTNESS] ?: 85).coerceIn(40, 100),
+            vibrateBeforeTurnMeters = (prefs[KEY_CUST_VIBRATE_METERS] ?: 200).coerceIn(50, 500),
+            showSpeedOnWatch = prefs[KEY_CUST_SHOW_SPEED] ?: true,
+            showEtaOnWatch = prefs[KEY_CUST_SHOW_ETA] ?: true,
+            showClockOnWatch = prefs[KEY_CUST_SHOW_CLOCK] ?: true,
+            showCameraAlertsOnWatch = prefs[KEY_CUST_SHOW_CAMERA] ?: true,
+            batterySaverMode = prefs[KEY_CUST_BATTERY_SAVER] ?: false,
+            raiseWristForNav = prefs[KEY_CUST_RAISE_WRIST] ?: true,
+            callBridgeNotifications = prefs[KEY_CUST_CALL_BRIDGE] ?: false
+        )
+    }
+
+    suspend fun setWatchDisplayCustomization(config: WatchDisplayCustomization) {
+        context.navCoPilotDataStore.edit { prefs ->
+            prefs[KEY_CUST_DISPLAY_MODE] = config.displayMode.name
+            prefs[KEY_CUST_COMPRESSION] = config.compressionPreset.name
+            prefs[KEY_CUST_LOW_MEM_KB] = config.lowMemoryKbMode
+            prefs[KEY_CUST_FONT_SCALE] = config.fontScale.name
+            prefs[KEY_CUST_ZOOM_PRESET] = config.zoomPreset.name
+            prefs[KEY_CUST_ACCENT_STYLE] = config.accentStyle.name
+            prefs[KEY_CUST_BRIGHTNESS] = config.brightnessPercent.coerceIn(40, 100)
+            prefs[KEY_CUST_VIBRATE_METERS] = config.vibrateBeforeTurnMeters.coerceIn(50, 500)
+            prefs[KEY_CUST_SHOW_SPEED] = config.showSpeedOnWatch
+            prefs[KEY_CUST_SHOW_ETA] = config.showEtaOnWatch
+            prefs[KEY_CUST_SHOW_CLOCK] = config.showClockOnWatch
+            prefs[KEY_CUST_SHOW_CAMERA] = config.showCameraAlertsOnWatch
+            prefs[KEY_CUST_BATTERY_SAVER] = config.batterySaverMode
+            prefs[KEY_CUST_RAISE_WRIST] = config.raiseWristForNav
+            prefs[KEY_CUST_CALL_BRIDGE] = config.callBridgeNotifications
         }
     }
 }

@@ -8,6 +8,7 @@ import com.redmiwatch.navcopilot.core.model.ManeuverType
 import com.redmiwatch.navcopilot.core.model.RenderedWatchTextCard
 import com.redmiwatch.navcopilot.core.model.TacticalNavSnapshot
 import com.redmiwatch.navcopilot.core.model.WatchCardScenario
+import com.redmiwatch.navcopilot.core.model.WatchDisplayCustomization
 import com.redmiwatch.navcopilot.core.model.WatchDisplayRotation
 import com.redmiwatch.navcopilot.core.model.WatchEventKind
 import com.redmiwatch.navcopilot.core.model.WatchFontProfile
@@ -16,6 +17,7 @@ import com.redmiwatch.navcopilot.core.model.WatchOutputEvent
 import com.redmiwatch.navcopilot.core.model.WazeHazardBanner
 import com.redmiwatch.navcopilot.watchrender.layer1.ChromaticGnaviNotificationRenderer
 import com.redmiwatch.navcopilot.watchrender.layer1.MiFitnessNotificationDispatcher
+import com.redmiwatch.navcopilot.watchrender.layer2.Gen2WatchfaceBinPackager
 import com.redmiwatch.navcopilot.watchrender.layer2.GnaviWazeWatchRasterRenderer
 import com.redmiwatch.navcopilot.watchrender.layer2.LocalRouteGeometry
 import com.redmiwatch.navcopilot.watchrender.layer2.RasterMapFrame
@@ -48,7 +50,8 @@ class WatchOutputEventConsumer(
     private val rasterRenderer: GnaviWazeWatchRasterRenderer? = null,
     private val transportRegistry: WatchTransportRegistry? = null,
     private val isNightModeProvider: () -> Boolean = { true },
-    private val routeGeometryProvider: (TacticalNavSnapshot) -> LocalRouteGeometry? = { null }
+    private val routeGeometryProvider: (TacticalNavSnapshot) -> LocalRouteGeometry? = { null },
+    private val customizationProvider: () -> WatchDisplayCustomization = { WatchDisplayCustomization() }
 ) {
     private val _latestSnapshot = MutableStateFlow<TacticalNavSnapshot?>(null)
     val latestSnapshot: StateFlow<TacticalNavSnapshot?> = _latestSnapshot.asStateFlow()
@@ -61,6 +64,9 @@ class WatchOutputEventConsumer(
 
     private val _lastTransportFeedback = MutableStateFlow<String?>(null)
     val lastTransportFeedback: StateFlow<String?> = _lastTransportFeedback.asStateFlow()
+
+    private val _lastCompactBinSummary = MutableStateFlow<String?>(null)
+    val lastCompactBinSummary: StateFlow<String?> = _lastCompactBinSummary.asStateFlow()
 
     fun mapToSnapshot(event: WatchOutputEvent): TacticalNavSnapshot {
         val nav = event.navFrame
@@ -163,6 +169,7 @@ class WatchOutputEventConsumer(
             _latestRenderedCard.value = null
             _latestRasterFrame.value = null
             _lastTransportFeedback.value = null
+            _lastCompactBinSummary.value = null
             return
         }
 
@@ -172,6 +179,7 @@ class WatchOutputEventConsumer(
         _latestRenderedCard.value = rendered
 
         val activeAdapter = transportRegistry?.activeAdapter()
+        val customization = customizationProvider()
         val shouldRenderRaster = rasterRenderer != null &&
             snapshot.colorMode == WatchMapColorMode.FULL_COLOR_RASTER_410X502
         val frame: RasterMapFrame? = if (shouldRenderRaster) {
@@ -182,8 +190,18 @@ class WatchOutputEventConsumer(
                     snapshot = snapshot,
                     geometry = geom,
                     isNightMode = isNightModeProvider(),
-                    encodePng = encodePng
-                )
+                    encodePng = encodePng,
+                    customization = customization
+                ).also { renderedFrame ->
+                    if (customization.lowMemoryKbMode) {
+                        val packed = Gen2WatchfaceBinPackager.packCompactKbBin(
+                            rgba = renderedFrame.rawRgba,
+                            preset = customization.compressionPreset,
+                            rotationDegrees = renderedFrame.rotation.degrees
+                        )
+                        _lastCompactBinSummary.value = "${packed.sizeKbFormatted} (-${packed.savedPercentVsV2}% vs v2)"
+                    }
+                }
             }.also { _latestRasterFrame.value = it }
         } else {
             null
@@ -236,6 +254,7 @@ class WatchOutputEventConsumer(
     ): RasterMapFrame? {
         val rr = rasterRenderer ?: return null
         val activeAdapter = transportRegistry?.activeAdapter()
+        val customization = customizationProvider()
         val encodePng = pushToActiveRasterTransport && activeAdapter?.capabilities?.supportsRasterPngFrames == true
         val frame = withContext(Dispatchers.Default) {
             val geom = routeGeometryProvider(snapshot) ?: rr.synthesizeFallbackGeometry(snapshot)
@@ -243,8 +262,16 @@ class WatchOutputEventConsumer(
                 snapshot = snapshot,
                 geometry = geom,
                 isNightMode = isNightModeProvider(),
-                encodePng = encodePng
-            )
+                encodePng = encodePng,
+                customization = customization
+            ).also { renderedFrame ->
+                val packed = Gen2WatchfaceBinPackager.packCompactKbBin(
+                    rgba = renderedFrame.rawRgba,
+                    preset = customization.compressionPreset,
+                    rotationDegrees = renderedFrame.rotation.degrees
+                )
+                _lastCompactBinSummary.value = "${packed.sizeKbFormatted} (-${packed.savedPercentVsV2}% vs v2)"
+            }
         }
         _latestRasterFrame.value = frame
         if (pushToActiveRasterTransport && activeAdapter?.capabilities?.supportsRasterPngFrames == true) {

@@ -168,3 +168,87 @@ sealed interface OrchestratorCommand {
     data class PreemptHazardAlert(val hazard: HazardEvent) : OrchestratorCommand
     data class SwitchCockpitTab(val tab: CockpitViewTab) : OrchestratorCommand
 }
+
+/** Chế độ nén khung bản đồ 410×502 xuống dung lượng KB cho Redmi Watch 5 Lite */
+enum class WatchCompressionPreset(
+    val labelVi: String,
+    val paletteColors: Int,
+    val useDithering: Boolean,
+    val targetKbLabel: String
+) {
+    ULTRA_KB_16("Siêu nhẹ 16 màu", 16, false, "~10–22 KB"),
+    BALANCED_KB_32("Cân bằng 32 màu", 32, false, "~15–35 KB"),
+    LEGACY_240_FS("Đầy đủ 240 màu (.bin v2)", 240, true, "~206 KB")
+}
+
+/** Hai chế độ hiển thị chính kiểu G Navigation trên Redmi Watch 5 Lite */
+enum class WatchScreenDisplayMode(val labelVi: String) {
+    MAP_MINI_410X502("Bản đồ thu nhỏ 410×502"),
+    TEXT_LARGE_ARROW("Chữ & mũi tên lớn")
+}
+
+/** Tỉ lệ cỡ chữ trên màn hình đồng hồ 1.96" AMOLED */
+enum class WatchFontScale(val labelVi: String, val scaleFactor: Float) {
+    COMPACT("Nhỏ", 0.90f),
+    STANDARD("Chuẩn", 1.0f),
+    LARGE("Lớn", 1.15f)
+}
+
+/** Mức thu phóng bản đồ đồng hồ */
+enum class WatchZoomPreset(val labelVi: String, val zoomMultiplier: Float) {
+    AUTO_DYNAMIC("Tự động", 1.0f),
+    CLOSE_INTERSECTION("Gần ngã tư", 1.25f),
+    WIDE_ROUTE("Toàn cảnh", 0.78f)
+}
+
+/** Bảng màu nhấn kiểu G Navigation trên đồng hồ */
+enum class WatchMapAccentStyle(
+    val labelVi: String,
+    val headerArgb: Long,
+    val routeCoreArgb: Long
+) {
+    GNAVI_EMERALD("Xanh Gnavi", 0xFF0E6245L, 0xFF22D3EEL),
+    OCEAN_BLUE("Xanh Google", 0xFF1A73E8L, 0xFF38BDF8L),
+    HIGH_CONTRAST_AMBER("Vàng nắng gắt", 0xFFB45309L, 0xFFFACC15L)
+}
+
+/** Toàn bộ tùy chỉnh màn hình riêng cho Redmi Watch 5 Lite (410×502) */
+data class WatchDisplayCustomization(
+    val displayMode: WatchScreenDisplayMode = WatchScreenDisplayMode.MAP_MINI_410X502,
+    val compressionPreset: WatchCompressionPreset = WatchCompressionPreset.BALANCED_KB_32,
+    val lowMemoryKbMode: Boolean = true,
+    val fontScale: WatchFontScale = WatchFontScale.STANDARD,
+    val zoomPreset: WatchZoomPreset = WatchZoomPreset.AUTO_DYNAMIC,
+    val accentStyle: WatchMapAccentStyle = WatchMapAccentStyle.GNAVI_EMERALD,
+    val brightnessPercent: Int = 85,
+    val vibrateBeforeTurnMeters: Int = 200,
+    val showSpeedOnWatch: Boolean = true,
+    val showEtaOnWatch: Boolean = true,
+    val showClockOnWatch: Boolean = true,
+    val showCameraAlertsOnWatch: Boolean = true,
+    val batterySaverMode: Boolean = false,
+    val raiseWristForNav: Boolean = true,
+    val callBridgeNotifications: Boolean = false
+)
+
+/** 8 nhóm tìm kiếm nhanh tiện ích kiểu G Navigation (VN) */
+enum class GnaviPoiCategory(val emoji: String, val labelVi: String, val searchQueryVi: String) {
+    GAS_STATION("⛽", "Trạm xăng", "trạm xăng gần nhất"),
+    EV_CHARGER("⚡", "Trạm sạc", "trạm sạc xe điện gần nhất"),
+    BATTERY_SWAP("🔋", "Đổi pin", "trạm đổi pin xe máy điện gần nhất"),
+    PARKING("🅿️", "Bãi đỗ xe", "bãi đỗ xe máy gần nhất"),
+    CAFE("☕", "Cà phê", "quán cà phê gần nhất"),
+    ATM("🏧", "ATM", "cây ATM gần nhất"),
+    HOSPITAL("🏥", "Bệnh viện", "bệnh viện gần nhất"),
+    PHARMACY("💊", "Nhà thuốc", "nhà thuốc gần nhất")
+}
+
+/** 5 loại báo sự cố nhanh 1 chạm trên bản đồ G Navigation */
+enum class GnaviIncidentReportType(val emoji: String, val labelVi: String, val hazardType: HazardType) {
+    TRAFFIC_JAM("🚗", "Kẹt xe", HazardType.HEAVY_TRAFFIC),
+    ACCIDENT("💥", "Tai nạn", HazardType.ACCIDENT),
+    FLOOD("🌊", "Ngập nước", HazardType.POTHOLE_ROAD_HAZARD),
+    CAMERA("📸", "Camera phạt nguội", HazardType.RED_LIGHT_CAMERA),
+    POLICE("🚓", "CSGT", HazardType.POLICE_TRAP)
+}
+
